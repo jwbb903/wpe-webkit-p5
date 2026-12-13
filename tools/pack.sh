@@ -130,10 +130,33 @@ LIST="$DIST/listing.txt"
   echo "## runtime ($(find "$STAGE_ABS/$NAME/runtime" -type f 2>/dev/null | wc -l) files, $(du -sh "$STAGE_ABS/$NAME/runtime" 2>/dev/null | cut -f1))"
   ( cd "$STAGE_ABS/$NAME" && find runtime \( -type f -o -type l \) -printf '%y %10s %p\n' | sort -k3 )
   echo
-  echo "## sysroot ($(find "$STAGE_ABS/$NAME/sysroot" -type f 2>/dev/null | wc -l) files, $(du -sh "$STAGE_ABS/$NAME/sysroot" 2>/dev/null | cut -f1))"
+  echo "## sysroot ($(find "$STAGE_ABS/$NAME/sysroot" -type f 2>/dev/null | wc -l) files, $(du -sh "$STAGE_ABS/$NAME/sysroot" 2>/dev/null | cut -f1)) — 下列仅前 200 个"
   ( cd "$STAGE_ABS/$NAME" && find sysroot -maxdepth 3 \( -type f -o -type l \) -printf '%y %10s %p\n' | sort -k3 | head -200 )
 } > "$LIST" 2>/dev/null || true
 wc -l "$LIST" 2>/dev/null || true
+
+echo "==> 自检"
+RT_ABS="$STAGE_ABS/$NAME/runtime"
+LEAK="$(find "$RT_ABS" \( -name '*2.30*' -o -name 'ld-linux-*' -o -name 'libnss_*' \) -printf '%P\n' 2>/dev/null)"
+if [ -n "$LEAK" ]; then
+  echo "::error title=runtime 混入 glibc 2.30::$(echo "$LEAK" | tr '\n' ' ')"
+  exit 1
+fi
+MISSING=""
+for f in usr/lib/libWPEWebKit-1.0.so.3 \
+         usr/lib/libWPEBackend-fdo-1.0.so.1 \
+         usr/lib/libwpe-1.0.so.1 \
+         lib/libgcc_s.so.1 \
+         usr/lib/libstdc++.so.6 \
+         usr/libexec/wpe-webkit-1.0/WPEWebProcess \
+         usr/libexec/wpe-webkit-1.0/WPENetworkProcess ; do
+  [ -e "$RT_ABS/$f" ] || MISSING="$MISSING $f"
+done
+if [ -n "$MISSING" ]; then
+  echo "::error title=runtime 缺必需文件::$MISSING"
+  exit 1
+fi
+echo "    runtime 自检通过（无 glibc 2.30 泄漏，关键文件齐备）"
 
 echo "==> 压缩"
 mkdir -p "$DIST"
