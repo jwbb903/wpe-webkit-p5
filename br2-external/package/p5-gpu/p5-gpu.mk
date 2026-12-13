@@ -9,6 +9,8 @@
 P5_GPU_VERSION = 1.0
 P5_GPU_SITE = $(BR2_EXTERNAL_WPE_P5_PATH)/package/p5-gpu/files
 P5_GPU_SITE_METHOD = local
+# libmali 的 DT_NEEDED 里有 libdrm.so.2 / libwayland-*.so.0，先让它们进 staging
+P5_GPU_DEPENDENCIES = libdrm wayland
 P5_GPU_INSTALL_STAGING = YES
 P5_GPU_INSTALL_TARGET = NO
 P5_GPU_LICENSE = Proprietary

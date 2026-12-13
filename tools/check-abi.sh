@@ -2,12 +2,12 @@
 # ---------------------------------------------------------------------------
 # ABI 门禁：保证所有产物都能在 p5 上加载
 #
-#   p5 实测上限： GLIBC <= 2.29   GLIBCXX <= 3.4.28 (GCC 9.3)
+#   p5 实测：      GLIBC 2.29   GLIBCXX 3.4.28 (libstdc++ 6.0.28)
 #
 # 两条规则：
 #   1. 任何一个 .so 引用的最高 GLIBC 符号版本必须 <= GLIBC_MAX
-#   2. DT_NEEDED 必须落在「我们打包的库」或「设备自带的 glibc 核心库」里
-#      —— 设备上没有 libgcc_s.so.1，漏带会在这一步被抓出来
+#   2. DT_NEEDED 必须落在「我们打包的库」或「设备自带的库」里
+#      —— libgcc_s/libstdc++ 我们自带（设备上虽有，但带一份更保险）
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -20,7 +20,8 @@ librt.so.1 libresolv.so.2 libutil.so.1 libnsl.so.1 libanl.so.1
 libcrypt.so.1 ld-linux-aarch64.so.1 libBrokenLocale.so.1 libthread_db.so.1"
 
 # 设备固件自带、我们不打包也不链接进 tarball 的厂商库
-DEVICE_LIBS="libmali.so.1 libgbm.so.1 libEGL.so.1 libGLESv2.so.2"
+DEVICE_LIBS="libmali.so.1 libgbm.so.1 libEGL.so.1 libGLESv2.so.2 \
+libdrm.so.2 libwayland-client.so.0 libwayland-server.so.0"
 
 verlte() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
 

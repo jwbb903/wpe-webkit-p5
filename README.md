@@ -17,10 +17,12 @@ CI 不需要任何 secret，也不需要连设备。
 |---|---|---|
 | glibc | `2.29 (max)` | 工具链 glibc 不能高于 2.30，否则符号版本对不上 |
 | libstdc++ | `GLIBCXX_3.4.28` | 工具链 gcc ≤ 10.3 |
-| libgcc_s | **不存在** | 产物必须自带 `libgcc_s.so.1` |
+| libgcc_s | `/lib/libgcc_s.so.1`（71,800 B） | 设备上有，产物仍自带一份 |
 | EGL | `/usr/lib/libEGL.so.1` 只有 5.7 KB，**导出 0 个符号**，`DT_NEEDED libmali.so.1` | 必须直接链 `libmali.so.1` |
 | 真实 GL 实现 | `/usr/lib/libmali.so.1`，18 MB，导出 `eglGetDisplay` / `eglGetPlatformDisplayEXT` / `glGetString` | 链接期把它当 `-lEGL` / `-lGLESv2` |
 | GBM | `/usr/lib/libgbm.so.1`，导出 `gbm_surface_create` / `gbm_bo_create` | `gbm.pc` 指向它 |
+| libdrm | `/usr/lib/libdrm.so.2` → `libdrm.so.2.4.0`（DRI1 时代的老版本） | 见下「libmali 的老接口」 |
+| wayland | `libwayland-client.so.0.3.0` / `libwayland-server.so.0.1.0` | 同上 |
 | CPU | Cortex-A55 | 用 `cortex_a53` 调优（A55 是 A53 的超集，指令兼容） |
 
 所以工具链选 **Bootlin `aarch64--glibc--stable-2020.02-2`**
@@ -101,6 +103,25 @@ mv files/lib/libmali.so.1.9.0 files/lib/libmali.so.1
 > 仓库里带着 Arm 的闭源 blob（18 MB），公开仓库意味着在分发它。
 > 这份产物不会装进任何发布包，只用于链接。
 
+### libmali 的老接口（链接期必须放宽）
+
+`libmali.so.1` 的 `DT_NEEDED` 是
+`libdrm.so.2 libwayland-client.so.0 libwayland-server.so.0 libstdc++.so.6 libgcc_s.so.1 …`，
+而且它引用的是 libdrm 的 **DRI1 老接口**：
+
+```
+drmOpen drmFree drmGetBusid drmGetMagic drmAuthMagic drmSetInterfaceVersion
+```
+
+这些在新版 libdrm（Buildroot 2021.08 是 2.4.107）里已经没有了，只存在于设备的
+libdrm 2.4.0 里。所以：
+
+* `BR2_TARGET_LDFLAGS="-Wl,--allow-shlib-undefined"` —— 链接期不追究共享库的未解析符号；
+* `BR2_PACKAGE_LIBDRM=y` + `P5_GPU_DEPENDENCIES = libdrm wayland` —— 让链接器能打开
+  这两个库（否则报 `undefined reference to wl_*`）；
+* `tools/pack.sh` 把 `libdrm*` / `libwayland-*` **排除在 tarball 之外** —— 我们的新版
+  libdrm 覆盖到设备上会让 libmali 找不到 `drmOpen` 而直接起不来。
+
 ## 产物
 
 ```
@@ -150,5 +171,7 @@ bash tools/pack.sh
   2. `libgbm.so.1` 只导出 3 个函数，**没有 `gbm_create_device`**，GBM 设备都建不起来。
   → 真机渲染大概率要绕开 WPE-FDO 的 GBM 后端：自己 `eglGetDisplay(EGL_DEFAULT_DISPLAY)`
     拿到平台默认 display，再把 EGLImage 直接交给平台的 DRM/KMS 通路。这一段还没写。
+* **libdrm 版本落差是最大的未知数**：设备是 2.4.0（DRI1 时代），WebKit/WPE-FDO
+  是按 2.4.107 编的。如果 WPE-FDO 用到设备 libdrm 里没有的符号，运行期才会炸。
 * 沙盒（bubblewrap + xdg-dbus-proxy）已关闭：设备上没有 bwrap，也没有
   可用的 systemd/dbus 环境。

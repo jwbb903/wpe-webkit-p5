@@ -48,6 +48,16 @@ BR2_TARGET_GENERIC_ISSUE="WPE p5"
 
 # --- 厂商 GPU（br2-external/package/p5-gpu）---
 BR2_PACKAGE_P5_GPU=y
+# libmali.so.1 的 DT_NEEDED 里有 libdrm.so.2；不装进 staging 链接时会报
+# "undefined reference to wl_*/drm*"，装进来只是为了让链接器能解析它。
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_WAYLAND=y
+
+# libmali.so.1 引用了 libdrm 的 DRI1 老接口（drmOpen/drmFree/drmGetMagic/
+# drmAuthMagic/drmSetInterfaceVersion/drmGetBusid），这些在新版 libdrm 里已经
+# 没有了。它们只会在设备上（设备的 libdrm 是 2.4.0 老版本）解析，不该由我们
+# 的 sysroot 负责，所以允许共享库带未解析符号。
+BR2_TARGET_LDFLAGS="-Wl,--allow-shlib-undefined"
 
 # --- 字体（没有字体网页全是豆腐块）---
 BR2_PACKAGE_FONTCONFIG=y
