@@ -139,10 +139,11 @@ dist/wpe-p5-2.32.3-br2021.08-YYYYMMDD-<sha>.tar.gz
 
 ## 构建结果（已验证）
 
-最近一次成功构建：run **49148475197**，全程 **24 分 42 秒**
+最近一次成功构建：run **49153712648**，全程 **23 分 10 秒**
 （`BR2_CCACHE=y` + dl/ccache 缓存命中；首次冷编 109 分钟），产物
-`wpe-p5-2.32.3-br2021.08-20261213-c7d3044`（artifact 167,954,701 B，保留 30 天），
-tar.gz 171,632,635 B，sha256 `703e43e3530057688540042c474162d1a330b5c7ef836225d79e8cebcac3ff0d`。
+`wpe-p5-2.32.3-br2021.08-20261213-6ee2019`（artifact 167,949,773 B，保留 30 天）。
+（上一个 run 49148475197 的 tar.gz 171,632,635 B，sha256
+`703e43e3530057688540042c474162d1a330b5c7ef836225d79e8cebcac3ff0d`，已下载校验过。）
 
 ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 
@@ -179,7 +180,10 @@ ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 | 最大三个文件 | `libWPEWebKit` 51.3 MB、`libicudata` 27.3 MB、`libavcodec` 10.7 MB |
 
 `runtime/` 里已经**没有任何 glibc 2.30 的文件**（`libc-2.30.so`、`libnss_*`、`ld-2.30.so`
-全部被 pack.sh 排掉），不会误覆盖设备的 2.29。
+全部被 pack.sh 排掉），不会误覆盖设备的 2.29。`tools/pack.sh` 打完包会**自检**：
+一旦 `runtime/` 里出现 `*2.30*` / `ld-linux-*` / `libnss_*`，或缺
+`libWPEWebKit-1.0.so.3` / `libWPEBackend-fdo-1.0.so.1` / `WPEWebProcess` / `WPENetworkProcess`
+等关键文件，直接 fail（不会静默产出一个坏包）。
 
 两点注意：
 
