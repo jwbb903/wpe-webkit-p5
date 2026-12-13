@@ -139,8 +139,9 @@ dist/wpe-p5-2.32.3-br2021.08-YYYYMMDD-<sha>.tar.gz
 
 ## 构建结果（已验证）
 
-最近一次成功构建：run **49128548189**，全程 **109 分钟**，产物
-`wpe-p5-2.32.3-br2021.08-20261213-81034e0`（160 MB，artifact 保留 30 天）。
+最近一次成功构建：run **49143774098**，全程 **42 分钟**（`BR2_CCACHE=y` + dl/ccache 缓存命中；
+首次冷编 109 分钟），产物 `wpe-p5-2.32.3-br2021.08-20261213-298a3a2`
+（artifact 168,051,068 B，保留 30 天）。
 
 ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 
@@ -159,6 +160,31 @@ ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 即：**139 个库全部只需 GLIBC ≤ 2.29**，与设备的 glibc 2.29 对齐。
 之前那次唯一越界的两个文件是工具链自带的 `lib/libc-2.30.so`、`lib/libpthread-2.30.so`
 ——它们本来就不进 tarball（设备自带 2.29），门禁现在会跳过它们。
+
+### 产物实测（下载到本机验证过）
+
+168 MB 的 artifact 可以拉下来（约 20 分钟），解包后的真实数字：
+
+| 项 | 实测值 |
+|---|---|
+| `runtime/` 体积 | 138 MB |
+| `runtime/usr/lib` 条目 | 277 |
+| `libWPEWebKit-1.0.so.3.15.2` | 53,806,064 B，ELF 64-bit LSB aarch64 |
+| 它的 `DT_NEEDED` | 43 个，全部能在 `runtime/` 里找到 |
+| 最高 GLIBC 符号 | **2.29**（设备正好 2.29） |
+| 最高 GLIBCXX 符号 | **3.4.22**（设备 3.4.28，有富余） |
+| `libWPEBackend-fdo-1.0.so.1.8.3` | 75,768 B |
+| `libwpe-1.0.so.1.5.2` | 34,472 B |
+| `usr/libexec/wpe-webkit-1.0/` | `WPEWebProcess`、`WPENetworkProcess` 都在 |
+| `usr/share/fonts` | 9.3 MB（dejavu） |
+| 最大三个文件 | `libWPEWebKit` 51.3 MB、`libicudata` 27.3 MB、`libavcodec` 10.7 MB |
+
+两点注意：
+
+* `DT_NEEDED` 里出现了 `ld-linux-aarch64.so.1`（链接器直接记了动态链接器）。
+  上机前要确认设备 `/lib/` 下真有这个名字（glibc 2.29 一般有）。
+* `usr/share/glib-2.0/schemas/` **没有生成** —— 这套 Buildroot 配置不产出
+  `gschemas.compiled`。只影响 GSettings，WPE 核心不依赖。
 
 ### 产物里有什么
 
@@ -187,8 +213,9 @@ ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 GitHub → Actions → 选一次成功的 run → 页面底部 Artifacts → 下
 `wpe-p5-<version>`。里面是 `.tar.gz` + `.sha256` + `listing.txt`（文件清单）。
 
-> 本机网络拉 160 MB 的 artifact 会超时（实测 20 分钟没拉完），
-> 所以验证只能靠 CI 自己产出的 `listing.txt` 和 `abi-report.txt`。
+下载 168 MB 大约 20 分钟（实测 ~250 KB/s，中途可能断，`curl -C -` 续传会把
+文件拼坏——断了就从头拉）。CI 另外会传一份 `abi-report-<run_id>`（几百字节），
+想看门禁结论只需要它。
 
 ---
 
@@ -208,8 +235,8 @@ bash tools/pack.sh
 
 ## 已知风险 / 下一步
 
-* **一次构建约 110 分钟**（实测 109 分钟）。ccache 目前没生效（post 步骤一直
-  skipped），所以每次都是冷编；要靠 ccache 提速需要先把缓存存下来。
+* **一次构建 42 分钟**（ccache + dl 缓存命中）；首次冷编 109 分钟。
+  ccache 缓存键是 `ccache-<CACHE_EPOCH>-<BUILDROOT_TAG>-…`，容量上限 3 GB。
 * 改了 `br2-external` 里**已经编过的包**的选项后，需要把工作流里的
   `CACHE_EPOCH` +1，否则 ccache 会继续用旧的编译结果（Buildroot 自己的 stamp
   也会认为包已构建）。

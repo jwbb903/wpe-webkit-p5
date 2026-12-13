@@ -40,8 +40,10 @@ env:
   CCACHE_COMPRESS: "true"
   GLIBC_MAX: "2.29"
   # 下载缓存放在 buildroot/ 之外 —— 否则 actions/cache 恢复时会先建出
-  # buildroot/dl 目录，导致 git clone / mv 报 "destination path already exists"
-  BR2_DL_DIR: dl
+  # buildroot/dl 目录，导致 mv 报 "destination path already exists"。
+  # 注意：Buildroot 的 Makefile 只认 make 变量 BR2_DL_DIR，不读同名环境变量，
+  # 且 defconfig 里的相对路径是按 make 的工作目录（buildroot/）解析的，
+  # 所以下面两条 make 命令都显式传了绝对路径。
 
 jobs:
   build:
@@ -128,6 +130,7 @@ jobs:
             sed -i 's/^BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL=y/# BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL is not set/' "$DEFCONFIG"
           fi
           make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
+               BR2_DL_DIR="$PWD/dl" \
                BR2_DEFCONFIG="$DEFCONFIG" defconfig
 
       - name: 断言关键配置（kconfig 会静默丢弃不满足依赖的选项）
@@ -176,6 +179,7 @@ jobs:
         run: |
           set -o pipefail
           make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
+               BR2_DL_DIR="$PWD/dl" \
                -j"${{ inputs.jobs || '3' }}" 2>&1 | tee build.log
 
       - name: 工具链实况

@@ -18,8 +18,10 @@ STAGE="$DIST/stage"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE_ABS="$ROOT/$STAGE"
 
-# 设备自带 glibc 核心库（含 libc-2.30.so 这类带版本号的真文件）
-GLIBC_CORE_AWK='^((libc|libm|libmvec|libpthread|libdl|librt|libresolv|libutil|libnsl|libanl|libcrypt|libBrokenLocale|libthread_db)(-[0-9.]+)?\.so(\.[0-9]+)*|ld-linux.*\.so)$'
+# 设备自带 glibc 核心库（含 libc-2.30.so 这类带版本号的真文件、libnss_* 模块、
+# 动态链接器 ld-2.30.so / ld-linux-aarch64.so.1）——一旦被我们的 2.30 版覆盖，
+# 2.29 的 glibc 会直接崩。
+GLIBC_CORE_AWK='^((libc|libm|libmvec|libpthread|libdl|librt|libresolv|libutil|libnsl|libanl|libcrypt|libBrokenLocale|libthread_db|libnss_[a-z]+)(-[0-9.]+)?\.so(\.[0-9]+)*|ld-.*|ld\.so|libSegFault.*|libmemusage.*|libpcprofile.*)$'
 # 固件自带、绝不能用我们的版本覆盖的库。
 # libmali.so.1 依赖设备上那份 libdrm 的 DRI1 老接口（drmOpen/drmFree/drmGetMagic…），
 # 我们编出来的 libdrm 2.4.107 没有这些符号，覆盖过去会让 libmali 在运行期直接起不来。
