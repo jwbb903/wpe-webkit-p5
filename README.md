@@ -139,9 +139,10 @@ dist/wpe-p5-2.32.3-br2021.08-YYYYMMDD-<sha>.tar.gz
 
 ## 构建结果（已验证）
 
-最近一次成功构建：run **49143774098**，全程 **42 分钟**（`BR2_CCACHE=y` + dl/ccache 缓存命中；
-首次冷编 109 分钟），产物 `wpe-p5-2.32.3-br2021.08-20261213-298a3a2`
-（artifact 168,051,068 B，保留 30 天）。
+最近一次成功构建：run **49148475197**，全程 **24 分 42 秒**
+（`BR2_CCACHE=y` + dl/ccache 缓存命中；首次冷编 109 分钟），产物
+`wpe-p5-2.32.3-br2021.08-20261213-c7d3044`（artifact 167,954,701 B，保留 30 天），
+tar.gz 171,632,635 B，sha256 `703e43e3530057688540042c474162d1a330b5c7ef836225d79e8cebcac3ff0d`。
 
 ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 
@@ -161,28 +162,30 @@ ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
 之前那次唯一越界的两个文件是工具链自带的 `lib/libc-2.30.so`、`lib/libpthread-2.30.so`
 ——它们本来就不进 tarball（设备自带 2.29），门禁现在会跳过它们。
 
-### 产物实测（下载到本机验证过）
-
-168 MB 的 artifact 可以拉下来（约 20 分钟），解包后的真实数字：
+### 产物实测（artifact 已下载、sha256 校验通过、ELF 逐项检查）
 
 | 项 | 实测值 |
 |---|---|
-| `runtime/` 体积 | 138 MB |
-| `runtime/usr/lib` 条目 | 277 |
+| `runtime/` | **189 个条目、137 MB** |
+| `sysroot/` | 200 个条目（含头文件与 .pc，供后续原生模块链接用） |
 | `libWPEWebKit-1.0.so.3.15.2` | 53,806,064 B，ELF 64-bit LSB aarch64 |
-| 它的 `DT_NEEDED` | 43 个，全部能在 `runtime/` 里找到 |
+| 它的 `DT_NEEDED` | **44 个**，全部能在 `runtime/` 里找到 |
 | 最高 GLIBC 符号 | **2.29**（设备正好 2.29） |
 | 最高 GLIBCXX 符号 | **3.4.22**（设备 3.4.28，有富余） |
 | `libWPEBackend-fdo-1.0.so.1.8.3` | 75,768 B |
-| `libwpe-1.0.so.1.5.2` | 34,472 B |
+| `libstdc++.so.6.0.25` / `libgcc_s.so.1` | 1,333,872 / 75,936 B（自带，不依赖设备的）|
 | `usr/libexec/wpe-webkit-1.0/` | `WPEWebProcess`、`WPENetworkProcess` 都在 |
 | `usr/share/fonts` | 9.3 MB（dejavu） |
 | 最大三个文件 | `libWPEWebKit` 51.3 MB、`libicudata` 27.3 MB、`libavcodec` 10.7 MB |
 
+`runtime/` 里已经**没有任何 glibc 2.30 的文件**（`libc-2.30.so`、`libnss_*`、`ld-2.30.so`
+全部被 pack.sh 排掉），不会误覆盖设备的 2.29。
+
 两点注意：
 
-* `DT_NEEDED` 里出现了 `ld-linux-aarch64.so.1`（链接器直接记了动态链接器）。
-  上机前要确认设备 `/lib/` 下真有这个名字（glibc 2.29 一般有）。
+* `DT_NEEDED` 最后一项是 `ld-linux-aarch64.so.1`，而 `runtime/` **不带**它
+  （带了就会覆盖设备的动态链接器）。上机前要确认设备 `/lib/ld-linux-aarch64.so.1` 存在
+  —— glibc 2.29 的 rootfs 一定有，但这是唯一没法在 CI 里验证的前提。
 * `usr/share/glib-2.0/schemas/` **没有生成** —— 这套 Buildroot 配置不产出
   `gschemas.compiled`。只影响 GSettings，WPE 核心不依赖。
 
