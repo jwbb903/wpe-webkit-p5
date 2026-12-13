@@ -50,7 +50,11 @@ done < <(
 echo "    $n 个"
 
 echo "==> 进程与运行时资源"
-for d in usr/libexec usr/share/wpe-webkit-1.0 usr/share/fonts usr/share/fontconfig usr/share/mime; do
+# usr/share/glib-2.0/schemas 里的 gschemas.compiled 是 glib 的 GSettings 运行时必需；
+# 字体（dejavu）没有的话网页全是豆腐块。
+for d in usr/libexec usr/share/fonts usr/share/fontconfig \
+         usr/share/glib-2.0/schemas usr/share/mime usr/share/icu \
+         usr/share/wpe-webkit-1.0; do
   [ -e "$OUT/target/$d" ] || continue
   ( cd "$OUT/target" && find "$d" \( -type f -o -type l \) -print0 ) 2>/dev/null \
   | while IFS= read -r -d '' f; do copy_into "$OUT/target/$f" "runtime/$f"; done
@@ -115,6 +119,19 @@ with open(os.path.join(root, "manifest.json"), "w") as f:
     json.dump(manifest, f, indent=2, sort_keys=True)
 print("    %d 个文件" % len(files))
 PY
+
+echo "==> 写清单"
+LIST="$DIST/listing.txt"
+{
+  echo "# $NAME $VERSION"
+  echo
+  echo "## runtime ($(find "$STAGE_ABS/$NAME/runtime" -type f 2>/dev/null | wc -l) files, $(du -sh "$STAGE_ABS/$NAME/runtime" 2>/dev/null | cut -f1))"
+  ( cd "$STAGE_ABS/$NAME" && find runtime \( -type f -o -type l \) -printf '%y %10s %p\n' | sort -k3 )
+  echo
+  echo "## sysroot ($(find "$STAGE_ABS/$NAME/sysroot" -type f 2>/dev/null | wc -l) files, $(du -sh "$STAGE_ABS/$NAME/sysroot" 2>/dev/null | cut -f1))"
+  ( cd "$STAGE_ABS/$NAME" && find sysroot -maxdepth 3 \( -type f -o -type l \) -printf '%y %10s %p\n' | sort -k3 | head -200 )
+} > "$LIST" 2>/dev/null || true
+wc -l "$LIST" 2>/dev/null || true
 
 echo "==> 压缩"
 mkdir -p "$DIST"

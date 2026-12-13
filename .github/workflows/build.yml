@@ -202,6 +202,7 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.sha256
+            dist/listing.txt
             pack.log
           retention-days: 30
           if-no-files-found: warn

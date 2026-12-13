@@ -137,6 +137,61 @@ dist/wpe-p5-2.32.3-br2021.08-YYYYMMDD-<sha>.tar.gz
 
 ---
 
+## 构建结果（已验证）
+
+最近一次成功构建：run **49128548189**，全程 **109 分钟**，产物
+`wpe-p5-2.32.3-br2021.08-20261213-81034e0`（160 MB，artifact 保留 30 天）。
+
+ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
+
+```
+==> 门禁 1：GLIBC 符号上限 (2.29)
+  检查 139 个 .so，越界 0 个
+==> 门禁 2：必需运行库存在
+  OK  libgcc_s.so.1
+  OK  libstdc++.so.6
+  OK  libWPEWebKit-1.0.so.3
+  OK  libWPEBackend-fdo-1.0.so.1
+==> 门禁 3：DT_NEEDED 闭包
+  缺失 0 个
+```
+
+即：**139 个库全部只需 GLIBC ≤ 2.29**，与设备的 glibc 2.29 对齐。
+之前那次唯一越界的两个文件是工具链自带的 `lib/libc-2.30.so`、`lib/libpthread-2.30.so`
+——它们本来就不进 tarball（设备自带 2.29），门禁现在会跳过它们。
+
+### 产物里有什么
+
+| 路径 | 内容 |
+|---|---|
+| `runtime/usr/lib/` | `libWPEWebKit-1.0.so.3.15.2`（注意 ABI 是 **3**，不是 1）、`libWPEBackend-fdo-1.0.so.1`、glib/gio/gobject、gstreamer + 插件、libepoxy、libsoup、libgcrypt 等 |
+| `runtime/usr/libexec/wpe-webkit-1.0/` | `WPEWebProcess`、`WPENetworkProcess` |
+| `runtime/usr/share/fonts/dejavu/` | 字体（不装的话网页全是豆腐块） |
+| `runtime/usr/share/glib-2.0/schemas/` | `gschemas.compiled`，GSettings 运行时需要 |
+| `sysroot/` | headers + `.pc` + staging `.so`，给后续原生模块复用 |
+| `manifest.json` | 每个文件的 sha256 |
+
+**不含**：`libc.so.6` 一族、`libmali.so.1` / `libgbm.so.1` / `libdrm.so.2` /
+`libwayland-*` —— 这些设备固件里都有，覆盖只会把机器搞坏。
+
+### 关于 GBM
+
+设备上的 `libgbm.so.1` 只有 3 个导出（`gbm_bo_create` / `gbm_format_get_name` /
+`gbm_surface_create`），**没有 `gbm_create_device`**。所以走不了标准的
+「`gbm_create_device()` → `eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR)`」路径。
+`libmali.so.1` 本身导出 `eglGetPlatformDisplayEXT`，下一步要在真机上确认
+能不能用 `EGL_PLATFORM_WAYLAND_KHR` 或者别的平台类型拿到 display。
+
+### 怎么拿到产物
+
+GitHub → Actions → 选一次成功的 run → 页面底部 Artifacts → 下
+`wpe-p5-<version>`。里面是 `.tar.gz` + `.sha256` + `listing.txt`（文件清单）。
+
+> 本机网络拉 160 MB 的 artifact 会超时（实测 20 分钟没拉完），
+> 所以验证只能靠 CI 自己产出的 `listing.txt` 和 `abi-report.txt`。
+
+---
+
 ## 本地复现（可选，本机 2 GB 内存跑不动，只适合调试配置）
 
 ```sh
@@ -153,8 +208,8 @@ bash tools/pack.sh
 
 ## 已知风险 / 下一步
 
-* **首次构建 ~2.5–3 小时**；之后靠 ccache 大约 40–60 分钟。ccache 上限 3 GB，
-  超出会被 LRU 挤掉，命中率下降但不会失败。
+* **一次构建约 110 分钟**（实测 109 分钟）。ccache 目前没生效（post 步骤一直
+  skipped），所以每次都是冷编；要靠 ccache 提速需要先把缓存存下来。
 * 改了 `br2-external` 里**已经编过的包**的选项后，需要把工作流里的
   `CACHE_EPOCH` +1，否则 ccache 会继续用旧的编译结果（Buildroot 自己的 stamp
   也会认为包已构建）。
