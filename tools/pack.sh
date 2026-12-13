@@ -18,17 +18,19 @@ STAGE="$DIST/stage"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE_ABS="$ROOT/$STAGE"
 
-GLIBC_CORE_RE='^(libc|libm|libmvec|libpthread|libdl|librt|libresolv|libutil|libnsl|libanl|libcrypt|libBrokenLocale|libthread_db)\.so|^ld-linux-aarch64\.so'
+# 设备自带 glibc 核心库（含 libc-2.30.so 这类带版本号的真文件）
+GLIBC_CORE_AWK='^((libc|libm|libmvec|libpthread|libdl|librt|libresolv|libutil|libnsl|libanl|libcrypt|libBrokenLocale|libthread_db)(-[0-9.]+)?\.so(\.[0-9]+)*|ld-linux.*\.so)$'
 # 固件自带、绝不能用我们的版本覆盖的库。
 # libmali.so.1 依赖设备上那份 libdrm 的 DRI1 老接口（drmOpen/drmFree/drmGetMagic…），
 # 我们编出来的 libdrm 2.4.107 没有这些符号，覆盖过去会让 libmali 在运行期直接起不来。
-DEVICE_RE='^libmali\.so|^libgbm\.so|^libEGL\.so|^libGLESv2\.so|^libdrm\.so|^libwayland-(client|server|egl|cursor)\.so'
+DEVICE_AWK='^(libmali|libgbm|libEGL|libGLESv2|libdrm|libwayland-(client|server|egl|cursor))\.so'
 
-rm -rf "$DIST"
-mkdir -p "$STAGE_ABS/$NAME"
-
-copy_into() { # copy_into <src-root> <relpath>
-  local src="$1" rel="$2" dst="$STAGE_ABS/$NAME/$rel"
+copy_into() { # copy_into <src> <relpath>
+  # 注意：不能写成 local src="$1" rel="$2" dst="...$rel" —— bash 会在执行
+  # local 之前把整行展开，$rel 那时还没赋值，set -u 下直接报「未绑定的变量」。
+  local src="$1"
+  local rel="$2"
+  local dst="$STAGE_ABS/$NAME/$rel"
   mkdir -p "$(dirname "$dst")"
   cp -a "$src" "$dst"
 }
@@ -42,7 +44,8 @@ done < <(
   cd "$OUT/target" 2>/dev/null && \
   find lib usr/lib -maxdepth 3 \( -type f -o -type l \) \
        \( -name '*.so' -o -name '*.so.*' \) 2>/dev/null \
-  | grep -vE "$GLIBC_CORE_RE" | grep -vE "$DEVICE_RE" || true
+  | awk -F/ -v c="$GLIBC_CORE_AWK" -v d="$DEVICE_AWK" \
+        '{ b=$NF; if (b ~ c || b ~ d) next; print }' || true
 )
 echo "    $n 个"
 

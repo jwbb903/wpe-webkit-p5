@@ -39,6 +39,10 @@ say "==> 门禁 1：GLIBC 符号上限 ($GLIBC_MAX)"
 fails=0; n=0
 while IFS= read -r -d '' so; do
   n=$((n + 1))
+  # glibc 核心库不打包（设备自带 2.29），它们自身当然带 2.30 符号，不算越界
+  case "$(basename "$so")" in
+    libc-*.so|libc.so*|libpthread-*.so|libpthread.so*|libm-*.so|libm.so*|ld-*.so*|libdl-*.so|libdl.so*|librt-*.so|librt.so*) continue ;;
+  esac
   maxv=$(readelf -V --wide "$so" 2>/dev/null \
          | grep -oE 'GLIBC_2\.[0-9]+' | sed 's/^GLIBC_//' | sort -uV | tail -1)
   [ -z "$maxv" ] && continue
@@ -57,7 +61,7 @@ say "  检查 $n 个 .so，越界 $fails 个"
 say ""
 say "==> 门禁 2：必需运行库存在"
 libfails=0
-for lib in libgcc_s.so.1 libstdc++.so.6 libWPEWebKit-1.0.so.1 libWPEBackend-fdo-1.0.so.1; do
+for lib in libgcc_s.so.1 libstdc++.so.6 libWPEWebKit-1.0.so.3 libWPEBackend-fdo-1.0.so.1; do
   if find "$ROOT" -name "$lib*" -print -quit | grep -q .; then
     say "  OK  $lib"
   else

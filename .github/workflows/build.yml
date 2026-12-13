@@ -192,17 +192,19 @@ jobs:
         run: |
           VERSION="${WPEWEBKIT_VERSION}-br${BUILDROOT_TAG}-$(date -u +%Y%m%d)-${GITHUB_SHA:0:7}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          VERSION="$VERSION" bash tools/pack.sh
+          VERSION="$VERSION" bash tools/pack.sh 2>&1 | tee pack.log
 
       - name: 上传产物
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wpe-p5-${{ env.VERSION }}
+          name: wpe-p5-${{ env.VERSION || github.run_id }}
           path: |
             dist/*.tar.gz
             dist/*.sha256
+            pack.log
           retention-days: 30
+          if-no-files-found: warn
 
       - name: 上传构建日志（失败时）
         if: failure()
