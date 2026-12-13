@@ -1,0 +1,7 @@
+buildroot/
+output/
+dist/
+*.log
+.ccache/
+br2-external/package/p5-gpu/files/lib/*.so.*
+br2-external/package/p5-gpu/files/include/

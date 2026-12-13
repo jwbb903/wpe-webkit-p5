@@ -1,0 +1,37 @@
+config BR2_PACKAGE_P5_GPU
+	bool "p5-gpu (vendor Mali-G52 EGL/GLES/GBM blobs)"
+	depends on BR2_aarch64
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_HAS_LIBEGL_WAYLAND
+	help
+	  Vendor GPU userspace for the p5 dictionary pen.
+
+	  The device ships /usr/lib/libEGL.so.1 and libGLESv2.so.2 as
+	  5.7 KB forwarding shims that export no EGL/GLES symbols at
+	  all; the real implementation is /usr/lib/libmali.so.1
+	  (Arm Mali-G52 Bifrost r25p0, ~18 MB, exports eglGetDisplay,
+	  eglGetPlatformDisplayEXT, glGetString, ...).
+
+	  This package installs those blobs into the *staging* sysroot
+	  only, plus Khronos headers and pkg-config files, so that
+	  libepoxy / wpebackend-fdo / wpewebkit link against
+	  -lmali and end up with DT_NEEDED = libmali.so.1 — a library
+	  the device already has.
+
+	  Nothing is installed into the target: the firmware owns
+	  /usr/lib/libmali.so.1 and we must not shadow it.
+
+	  https://www.arm.com/products/graphics-and-multimedia/mali
+
+comment "p5-gpu is only available on aarch64"
+	depends on !BR2_aarch64
+
+# 注册成 libegl / libgles 虚拟包的提供者。
+# 这两个 string 符号定义在 package/opengl/libegl/Config.in，mesa3d 也是
+# 用同样的方式追加 default，因此不需要给 Buildroot 主树打补丁。
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "p5-gpu" if BR2_PACKAGE_P5_GPU
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "p5-gpu" if BR2_PACKAGE_P5_GPU

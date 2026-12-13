@@ -1,0 +1,221 @@
+name: build-wpe-p5
+
+on:
+  workflow_dispatch:
+    inputs:
+      multimedia:
+        description: "WPE 多媒体支持（gstreamer + ffmpeg，约 +25 分钟）"
+        type: boolean
+        default: true
+      jobs:
+        description: "并行编译数（runner 4 核，3 比较稳）"
+        type: string
+        default: "3"
+  push:
+    branches: [main]
+    paths:
+      - "br2-external/**"
+      - "configs/**"
+      - "tools/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-wpe-p5-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUILDROOT_TAG: "2021.08"
+  WPEWEBKIT_VERSION: "2.32.3"
+  # 改了 br2-external 里「已经编过的包」的选项时，把这个数字 +1 强制重编
+  CACHE_EPOCH: "1"
+  CCACHE_MAXSIZE: "3G"
+  CCACHE_COMPRESS: "true"
+  GLIBC_MAX: "2.29"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 释放磁盘
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: 机器规格
+        run: |
+          echo "cpu=$(nproc)  mem=$(free -g | awk '/^Mem:/{print $2}')G"
+          df -h / | tail -1
+
+      - name: 安装主机依赖
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            build-essential git curl wget rsync unzip bc bzip2 xz-utils zstd lz4 \
+            file cpio python3 python3-pip python3-setuptools \
+            gperf bison flex texinfo help2man gawk patch subversion \
+            libncurses-dev libssl-dev perl openssh-client sshpass
+          ccache --version | head -1 || sudo apt-get install -y -qq ccache
+
+      - name: 缓存 Buildroot 下载目录
+        uses: actions/cache@v4
+        with:
+          path: buildroot/dl
+          key: dl-${{ env.BUILDROOT_TAG }}-v1
+          restore-keys: dl-${{ env.BUILDROOT_TAG }}-
+
+      - name: 缓存 ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: ccache-${{ env.CACHE_EPOCH }}-${{ env.BUILDROOT_TAG }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ env.CACHE_EPOCH }}-${{ env.BUILDROOT_TAG }}-
+            ccache-
+
+      - name: 获取 Buildroot ${{ env.BUILDROOT_TAG }}
+        run: |
+          git clone --depth 1 -b "${BUILDROOT_TAG}" \
+            https://github.com/buildroot/buildroot.git buildroot
+          git -C buildroot log --oneline -1
+
+      - name: 从设备抓厂商 GPU 二进制 + Khronos 头文件
+        env:
+          P5_HOST: ${{ secrets.P5_HOST }}
+          P5_PORT: ${{ secrets.P5_PORT }}
+          P5_USER: ${{ secrets.P5_USER }}
+          P5_PASS: ${{ secrets.P5_PASS }}
+        run: |
+          for v in P5_HOST P5_PASS; do
+            if [ -z "${!v}" ]; then
+              echo "::error::缺少 secret $v（见 README「配置」一节）"; exit 1
+            fi
+          done
+          bash tools/fetch-vendor.sh br2-external/package/p5-gpu/files
+
+      - name: 校验厂商文件
+        run: bash tools/check-vendor.sh br2-external/package/p5-gpu/files
+
+      - name: 生成 .config
+        run: |
+          set -euo pipefail
+          DEFCONFIG="$PWD/configs/wpe_p5_defconfig"
+          if [ "${{ inputs.multimedia }}" = "false" ]; then
+            echo "==> 关闭多媒体支持"
+            sed -i 's/^BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA=y/# BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA is not set/' "$DEFCONFIG"
+            sed -i 's/^BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL=y/# BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL is not set/' "$DEFCONFIG"
+          fi
+          make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
+               BR2_DEFCONFIG="$DEFCONFIG" defconfig
+
+      - name: 断言关键配置（kconfig 会静默丢弃不满足依赖的选项）
+        run: |
+          set -euo pipefail
+          cfg=output/.config
+          missing=0
+          check() {  # check <symbol>
+            if grep -qx "$1=y" "$cfg"; then
+              printf '  OK   %s\n' "$1"
+            else
+              printf '  MISS %s\n' "$1"; missing=$((missing + 1))
+            fi
+          }
+          echo "== 工具链 =="
+          check BR2_aarch64
+          check BR2_TOOLCHAIN_EXTERNAL
+          check BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD
+          check BR2_TOOLCHAIN_EXTERNAL_CUSTOM
+          check BR2_TOOLCHAIN_USES_GLIBC
+          check BR2_TOOLCHAIN_EXTERNAL_CXX
+          check BR2_INSTALL_LIBSTDCPP
+          check BR2_TOOLCHAIN_GCC_AT_LEAST_7
+          check BR2_TOOLCHAIN_HAS_THREADS
+          echo "== GL 虚拟包 =="
+          check BR2_PACKAGE_P5_GPU
+          check BR2_PACKAGE_HAS_LIBEGL
+          check BR2_PACKAGE_HAS_LIBGLES
+          check BR2_PACKAGE_HAS_LIBEGL_WAYLAND
+          echo "== WPE =="
+          check BR2_PACKAGE_WPEWEBKIT
+          check BR2_PACKAGE_WPEBACKEND_FDO
+          check BR2_PACKAGE_LIBWPE
+          check BR2_PACKAGE_LIBEPOXY
+          check BR2_PACKAGE_LIBGLES
+          check BR2_PACKAGE_FONTCONFIG
+          echo
+          echo "PROVIDES_LIBEGL  = $(sed -n 's/^BR2_PACKAGE_PROVIDES_LIBEGL="\(.*\)"/\1/p' "$cfg")"
+          echo "PROVIDES_LIBGLES = $(sed -n 's/^BR2_PACKAGE_PROVIDES_LIBGLES="\(.*\)"/\1/p' "$cfg")"
+          echo "gcc = $(sed -n 's/^BR2_TOOLCHAIN_EXTERNAL_GCC_\(.*\)=y/\1/p' "$cfg")"
+          if [ "$missing" -gt 0 ]; then
+            echo "::error::$missing 个关键配置没生效，wpewebkit 会被静默跳过；请先修 defconfig"
+            exit 1
+          fi
+
+      - name: 构建
+        run: |
+          set -o pipefail
+          make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
+               -j"${{ inputs.jobs || '3' }}" 2>&1 | tee build.log
+
+      - name: 工具链实况
+        if: success()
+        run: |
+          set -euo pipefail
+          H=output/host
+          "$H/bin/aarch64-buildroot-linux-gnu-gcc" --version | head -1
+          echo "glibc: $(strings "$H/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6" \
+                    | grep -m1 'GNU C Library' || true)"
+          echo "libstdc++ 最高符号: $(readelf -V --wide "$H/aarch64-buildroot-linux-gnu/sysroot/usr/lib/libstdc++.so.6" \
+                    | grep -oE 'GLIBCXX_3\.4\.[0-9]+' | sort -uV | tail -1)"
+
+      - name: ABI 门禁
+        if: success()
+        run: bash tools/check-abi.sh output/target
+
+      - name: 打包
+        if: success()
+        run: |
+          VERSION="${WPEWEBKIT_VERSION}-br${BUILDROOT_TAG}-$(date -u +%Y%m%d)-${GITHUB_SHA:0:7}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          VERSION="$VERSION" bash tools/pack.sh
+
+      - name: 上传产物
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpe-p5-${{ env.VERSION }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          retention-days: 30
+
+      - name: 上传构建日志（失败时）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_id }}
+          path: |
+            build.log
+            output/.config
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 失败摘要
+        if: failure()
+        run: |
+          echo "### 构建失败" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -60 build.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

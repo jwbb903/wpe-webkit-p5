@@ -1,0 +1,11 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: glesv2
+Description: OpenGL ES 2.0 — p5 vendor blob (/usr/lib/libmali.so.1)
+Version: 2.0
+Libs: -L${libdir} -lmali
+Libs.private:
+Cflags: -I${includedir}

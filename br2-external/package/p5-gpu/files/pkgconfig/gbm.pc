@@ -1,0 +1,11 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: gbm
+Description: Generic Buffer Management — p5 vendor blob (/usr/lib/libgbm.so.1)
+Version: 21.0.0
+Libs: -L${libdir} -lgbm
+Libs.private:
+Cflags: -I${includedir}

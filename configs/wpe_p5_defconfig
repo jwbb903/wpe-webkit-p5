@@ -1,0 +1,58 @@
+# ---------------------------------------------------------------------------
+# WPE WebKit runtime for the p5 dictionary pen
+#
+# 所有符号都在 Buildroot 2021.08 的 Kconfig 里核实过（见 README）。
+#
+# 关键约束（设备实测，别改）：
+#   * 设备 glibc 2.29 / GLIBCXX 3.4.28 / 没有 libgcc_s.so.1
+#   * 设备 GPU 真实实现是 /usr/lib/libmali.so.1（libEGL.so.1 是空壳）
+#
+# 工具链：Bootlin aarch64--glibc--stable-2020.02-2
+#   gcc 8.4.0 / binutils 2.32 / glibc 2.30 / kernel headers 4.4.223
+#   glibc 2.30 比设备高一个版本，只新增了 gettid / getdents64 /
+#   pthread_cond_clockwait 等少数符号，gcc 8.4 的 libstdc++ 不会引用，
+#   产物需求仍 <= 2.29。tools/check-abi.sh 会在构建后逐符号验证。
+#
+# 注意：Buildroot 2021.08 内置的 Bootlin aarch64 glibc stable 是
+#   2020.08-1（gcc 9.3 / glibc 2.31），离设备更远，所以这里用 custom URL。
+# ---------------------------------------------------------------------------
+
+# --- 架构 ---
+BR2_aarch64=y
+BR2_cortex_a53=y
+
+# --- 工具链（外置预编译，不自己编 gcc/glibc）---
+BR2_TOOLCHAIN_EXTERNAL=y
+BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
+BR2_TOOLCHAIN_EXTERNAL_URL="https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/aarch64--glibc--stable-2020.02-2.tar.bz2"
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="aarch64-buildroot-linux-gnu"
+BR2_TOOLCHAIN_EXTERNAL_GCC_8=y
+BR2_TOOLCHAIN_EXTERNAL_HEADERS_4_4=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC=y
+BR2_TOOLCHAIN_EXTERNAL_HAS_SSP=y
+BR2_TOOLCHAIN_EXTERNAL_CXX=y
+BR2_TOOLCHAIN_EXTERNAL_INET_RPC=y
+
+# --- ccache（CI 上第二次构建的主要加速手段）---
+BR2_CCACHE=y
+BR2_CCACHE_USE_BASEDIR=y
+
+# --- 系统：只要库，不要 init / busybox ---
+BR2_INIT_NONE=y
+BR2_TARGET_GENERIC_HOSTNAME="p5"
+BR2_TARGET_GENERIC_ISSUE="WPE p5"
+
+# --- 厂商 GPU（br2-external/package/p5-gpu）---
+BR2_PACKAGE_P5_GPU=y
+
+# --- 字体（没有字体网页全是豆腐块）---
+BR2_PACKAGE_FONTCONFIG=y
+BR2_PACKAGE_DEJAVU=y
+
+# --- WPE WebKit 2.32.3 ---
+BR2_PACKAGE_WPEWEBKIT=y
+BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA=y
+BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL=y
+# BR2_PACKAGE_WPEWEBKIT_SANDBOX is not set
+# BR2_PACKAGE_WPEWEBKIT_WEBDRIVER is not set

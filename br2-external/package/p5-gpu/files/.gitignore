@@ -1,0 +1,5 @@
+# 厂商二进制与 Khronos 头文件由 tools/fetch-vendor.sh 在 CI 上抓取，
+# 不进仓库（libmali.so.1 有 18 MB，且是 Arm 的闭源分发物）。
+/lib/*.so.*
+/include/*
+!/include/.gitkeep

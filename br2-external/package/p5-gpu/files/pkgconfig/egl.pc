@@ -1,0 +1,11 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: egl
+Description: EGL 1.5 — p5 vendor blob (/usr/lib/libmali.so.1)
+Version: 1.5
+Libs: -L${libdir} -lmali
+Libs.private:
+Cflags: -I${includedir}
