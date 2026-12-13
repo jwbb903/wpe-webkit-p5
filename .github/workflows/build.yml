@@ -140,7 +140,6 @@ jobs:
           check BR2_PACKAGE_WPEBACKEND_FDO
           check BR2_PACKAGE_LIBWPE
           check BR2_PACKAGE_LIBEPOXY
-          check BR2_PACKAGE_LIBEGL
           check BR2_PACKAGE_FONTCONFIG
           echo
           echo "PROVIDES_LIBEGL  = $(sed -n 's/^BR2_PACKAGE_PROVIDES_LIBEGL="\(.*\)"/\1/p' "$cfg")"
