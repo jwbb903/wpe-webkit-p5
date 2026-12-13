@@ -92,9 +92,22 @@ jobs:
 
       - name: 获取 Buildroot ${{ env.BUILDROOT_TAG }}
         run: |
-          git clone --depth 1 -b "${BUILDROOT_TAG}" \
-            https://github.com/buildroot/buildroot.git buildroot
-          git -C buildroot log --oneline -1
+          set -euo pipefail
+          url="https://buildroot.org/downloads/buildroot-${BUILDROOT_TAG}.tar.gz"
+          ok=0
+          for i in 1 2 3; do
+            echo "第 $i 次尝试：$url"
+            if curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+                 --connect-timeout 20 --max-time 900 -o br.tar.gz "$url"; then
+              ok=1; break
+            fi
+            sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "::error::下载 Buildroot 失败"; exit 1; }
+          tar xzf br.tar.gz
+          mv "buildroot-${BUILDROOT_TAG}" buildroot
+          test -f buildroot/Makefile
+          echo "buildroot ${BUILDROOT_TAG} 就绪"
 
       - name: 校验厂商文件
         run: |
