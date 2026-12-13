@@ -39,6 +39,9 @@ env:
   CCACHE_MAXSIZE: "3G"
   CCACHE_COMPRESS: "true"
   GLIBC_MAX: "2.29"
+  # 下载缓存放在 buildroot/ 之外 —— 否则 actions/cache 恢复时会先建出
+  # buildroot/dl 目录，导致 git clone / mv 报 "destination path already exists"
+  BR2_DL_DIR: dl
 
 jobs:
   build:
@@ -77,8 +80,8 @@ jobs:
       - name: 缓存 Buildroot 下载目录
         uses: actions/cache@v4
         with:
-          path: buildroot/dl
-          key: dl-${{ env.BUILDROOT_TAG }}-v1
+          path: dl
+          key: dl-${{ env.BUILDROOT_TAG }}-v2
           restore-keys: dl-${{ env.BUILDROOT_TAG }}-
 
       - name: 缓存 ccache
@@ -104,6 +107,7 @@ jobs:
             sleep 10
           done
           [ "$ok" = 1 ] || { echo "::error::下载 Buildroot 失败"; exit 1; }
+          rm -rf buildroot
           tar xzf br.tar.gz
           mv "buildroot-${BUILDROOT_TAG}" buildroot
           test -f buildroot/Makefile
