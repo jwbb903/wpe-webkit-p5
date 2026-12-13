@@ -91,22 +91,10 @@ jobs:
             https://github.com/buildroot/buildroot.git buildroot
           git -C buildroot log --oneline -1
 
-      - name: 从设备抓厂商 GPU 二进制 + Khronos 头文件
-        env:
-          P5_HOST: ${{ secrets.P5_HOST }}
-          P5_PORT: ${{ secrets.P5_PORT }}
-          P5_USER: ${{ secrets.P5_USER }}
-          P5_PASS: ${{ secrets.P5_PASS }}
-        run: |
-          for v in P5_HOST P5_PASS; do
-            if [ -z "${!v}" ]; then
-              echo "::error::缺少 secret $v（见 README「配置」一节）"; exit 1
-            fi
-          done
-          bash tools/fetch-vendor.sh br2-external/package/p5-gpu/files
-
       - name: 校验厂商文件
-        run: bash tools/check-vendor.sh br2-external/package/p5-gpu/files
+        run: |
+          # lib/ 与 include/ 都在仓库里（见 README），这一步只做完整性检查
+          bash tools/check-vendor.sh br2-external/package/p5-gpu/files
 
       - name: 生成 .config
         run: |

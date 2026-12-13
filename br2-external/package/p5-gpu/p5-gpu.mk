@@ -19,12 +19,12 @@ P5_GPU_IGNORE_CVES = y
 
 P5_GPU_LIBS = libmali.so.1 libgbm.so.1
 
-# 这些软链是链接期的关键：
-#   libmali.so   -> libmali.so.1   给 -lmali 用
-#   libEGL.so    -> libmali.so.1   给 find_library(EGL) / -lEGL 用
-#   libGLESv2.so -> libmali.so.1   给 -lGLESv2 用
-# 链接器会把 DT_NEEDED 记成目标文件的 SONAME，也就是 libmali.so.1，
-# 而不是软链名 —— 这正是我们想要的（设备上有 libmali.so.1）。
+# 链接期的关键：设备上 /usr/lib/libEGL.so.1 只有 5.7 KB、导出 0 个 EGL 符号
+# （nm -D 只有 __bss_start 之类），真正的实现在 libmali.so.1（1103 个导出，
+# 含 eglGetDisplay / eglCreateImageKHR / glEGLImageTargetTexture2DOES）。
+#
+# 所以这里把 -lEGL / -lGLESv2 都指向 libmali.so.1。链接器记下的是
+# SONAME（libmali.so.1），不是软链名 —— 设备上正好有这个名字。
 define P5_GPU_INSTALL_STAGING_CMDS
 	$(INSTALL) -d -m 0755 $(STAGING_DIR)/usr/include
 	$(INSTALL) -d -m 0755 $(STAGING_DIR)/usr/lib/pkgconfig

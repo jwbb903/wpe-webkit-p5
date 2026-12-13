@@ -3,8 +3,9 @@
 在 **GitHub Actions 上**为 p5 词典笔（Rockchip + Mali-G52，glibc 2.29）交叉编译
 **WPE WebKit 2.32.3** 及整套依赖，产出一个可部署的运行时 tarball。
 
-构建机上不需要任何本地文件：Buildroot 源码、工具链、Khronos 头文件全部在 runner 上
-下载，唯一从外部进来的是**设备上的厂商 GPU 二进制**，由 CI 通过 SSH 直接从设备读走。
+构建机上不需要任何本地文件：Buildroot 源码和工具链由 runner 自己下载，设备上的
+厂商 GPU 二进制和 Khronos 头文件已经**提交在仓库里**（见「厂商 GPU 文件从哪来」），
+CI 不需要任何 secret，也不需要连设备。
 
 ---
 
@@ -42,12 +43,13 @@
 configs/wpe_p5_defconfig         唯一的配置事实源
 br2-external/                    BR2_EXTERNAL 树
   package/p5-gpu/                厂商 GPU 二进制 + Khronos 头 + pkgconfig
-    files/pkgconfig/*.pc         手写，进仓库
-    files/lib/*.so.*             CI 从设备抓，不进仓库
-    files/include/               CI 从 Khronos 抓，不进仓库
+    files/pkgconfig/*.pc         手写
+    files/lib/libmali.so.1       从设备拉下来的 Mali-G52 用户态（18 MB）
+    files/lib/libgbm.so.1        从设备拉下来的 GBM shim
+    files/include/               Khronos EGL/GLES 头 + Mesa gbm.h
 tools/
-  fetch-vendor.sh                从设备抓 libmali/libgbm + 从公网抓头文件
-  check-vendor.sh                校验抓下来的东西是不是真的 ELF / 有没有导出符号
+  fetch-vendor.sh                维护用：重新从设备/公网抓上面那些文件
+  check-vendor.sh                校验 lib/ 里是不是真的 AArch64 ELF / 有没有导出符号
   check-abi.sh                   ABI 门禁：GLIBC 符号上限 + DT_NEEDED 闭包
   pack.sh                        打包 runtime/ + sysroot/ + manifest.json
 ```
@@ -64,8 +66,7 @@ tools/
 2. 装主机依赖 + ccache
 3. 缓存 `buildroot/dl` 和 `~/.buildroot-ccache`
 4. clone Buildroot `2021.08`（WPE 包已经是 2.32.3，不用改版本）
-5. **SSH 到设备**抓 `/usr/lib/libmali.so.1`、`libgbm.so.1`，从 Khronos 抓 EGL/GLES 头
-6. 校验厂商文件（ELF / AArch64 / 导出符号 / 头文件齐全）
+5. 校验仓库里的厂商文件（ELF / AArch64 / 导出符号 / 头文件齐全）
 7. `make defconfig` + **断言关键 kconfig 符号真的生效**
    （kconfig 会静默丢弃依赖不满足的选项，不检查的话 wpewebkit 会被无声跳过）
 8. `make -j3`（4 核 16 GB，`-j3` 是稳的）
@@ -77,24 +78,28 @@ tools/
 
 ---
 
-## 配置（必须做一次）
+## 厂商 GPU 文件从哪来
 
-在仓库 **Settings → Secrets and variables → Actions** 里加：
+`br2-external/package/p5-gpu/files/lib/` 里的两个 .so 是从设备上直接拉下来的：
 
-| Secret | 说明 |
-|---|---|
-| `P5_HOST` | 设备地址 |
-| `P5_PORT` | SSH 端口（可选，默认 22） |
-| `P5_USER` | 用户名（可选，默认 `root`） |
-| `P5_PASS` | 密码 |
+```sh
+ssh -p <port> root@<pen> 'cd /usr/lib && tar cf - libmali.so.1.9.0 libgbm.so.1' | tar xf - -C files/lib
+mv files/lib/libmali.so.1.9.0 files/lib/libmali.so.1
+```
 
-缺 `P5_HOST` / `P5_PASS` 时工作流会在抓厂商库那一步直接报错退出。
+设备：Rockchip RK3566（`Youdao Almond V2 Board`）。抓下来的事实：
 
-> 厂商库每跑一次就抓一次（约 28 MB）。设备不可达时可以先手动把
-> `libmali.so.1` / `libgbm.so.1` 放到 `br2-external/package/p5-gpu/files/lib/`
-> 再提交——`.gitignore` 挡住了它们，需要 `git add -f`。
+| 文件 | 大小 | SONAME | 说明 |
+|---|---|---|---|
+| `libmali.so.1` | 18,007,136 | `libmali.so.1` | 1103 个导出符号，其中 109 个 `egl*`、642 个 `gl*` |
+| `libgbm.so.1` | 9,936 | `libgbm.so.1` | **只导出 3 个**：`gbm_bo_create`、`gbm_format_get_name`、`gbm_surface_create` |
+| `libEGL.so.1` | 5,712 | `libEGL.so.1` | 导出 0 个 EGL 符号，只 `DT_NEEDED libgbm.so.1 libmali.so.1` —— 空壳，不用它 |
 
----
+重新抓：`bash tools/fetch-vendor.sh br2-external/package/p5-gpu/files`（需要
+`P5_HOST`/`P5_PORT`/`P5_PASS` 环境变量），它同时会把 Khronos 头和 `gbm.h` 拉下来。
+
+> 仓库里带着 Arm 的闭源 blob（18 MB），公开仓库意味着在分发它。
+> 这份产物不会装进任何发布包，只用于链接。
 
 ## 产物
 
@@ -138,7 +143,12 @@ bash tools/pack.sh
   拿 `EGLDisplay`（`eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, gbm_dev, …)`）→
   `wpe_fdo_initialize_for_egl_display()` → 建 `wpe_view_backend` → 把 EGLImage
   画到 GBM surface → `drmModePageFlip`。
-  这条路是否通取决于 `libmali.so.1` 是否真的支持 `EGL_PLATFORM_GBM_KHR`，
-  **尚未在真机验证**。
+* **已经能确认的两个坑**（从设备二进制静态分析得出，构建本身不受影响）：
+  1. `libmali.so.1` **没有导出 `eglGetPlatformDisplayEXT`，也没有 `eglGetPlatformDisplay`**
+     （只有 `eglGetProcAddress` / `eglQueryString`）。也就是说 `EGL_PLATFORM_GBM_KHR`
+     这条路走不通，WPE-FDO 默认的 GBM 后端拿不到 display。
+  2. `libgbm.so.1` 只导出 3 个函数，**没有 `gbm_create_device`**，GBM 设备都建不起来。
+  → 真机渲染大概率要绕开 WPE-FDO 的 GBM 后端：自己 `eglGetDisplay(EGL_DEFAULT_DISPLAY)`
+    拿到平台默认 display，再把 EGLImage 直接交给平台的 DRM/KMS 通路。这一段还没写。
 * 沙盒（bubblewrap + xdg-dbus-proxy）已关闭：设备上没有 bwrap，也没有
   可用的 systemd/dbus 环境。

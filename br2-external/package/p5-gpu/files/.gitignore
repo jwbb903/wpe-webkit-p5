@@ -1,5 +1,2 @@
-# 厂商二进制与 Khronos 头文件由 tools/fetch-vendor.sh 在 CI 上抓取，
-# 不进仓库（libmali.so.1 有 18 MB，且是 Arm 的闭源分发物）。
-/lib/*.so.*
-/include/*
-!/include/.gitkeep
+# lib/ 与 include/ 里的内容是 p5 设备上的厂商二进制 + Khronos 头文件，
+# 直接进仓库（见 README「厂商 GPU 文件从哪来」），这里不忽略任何东西。
