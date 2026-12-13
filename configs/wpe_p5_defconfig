@@ -34,6 +34,9 @@ BR2_TOOLCHAIN_EXTERNAL_HAS_SSP=y
 BR2_TOOLCHAIN_EXTERNAL_CXX=y
 BR2_TOOLCHAIN_EXTERNAL_INET_RPC=y
 
+# --- 全局补丁目录（修 host-libglib2 在 glibc >= 2.34 上的编译错误）---
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_WPE_P5_PATH)/patches"
+
 # --- ccache（CI 上第二次构建的主要加速手段）---
 BR2_CCACHE=y
 BR2_CCACHE_USE_BASEDIR=y
