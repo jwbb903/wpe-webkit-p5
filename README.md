@@ -219,6 +219,39 @@ GitHub → Actions → 选一次成功的 run → 页面底部 Artifacts → 下
 
 ---
 
+## 怎么把它装到笔上（未在真机验证）
+
+原则：**不要往 `/usr/lib` 写**。固件里那套 glibc 2.29 / libmali / libdrm 是配套的，
+覆盖任何一个都可能把机器弄成砖。全部放 `/userdisk`，用 `LD_LIBRARY_PATH` 抢优先级。
+
+```sh
+# 主机 → 设备
+scp -P <port> -r wpe-p5/runtime root@<pen>:/userdisk/wpe-runtime
+
+# 设备上
+mkdir -p /userdisk/wpe/lib
+cp -a /userdisk/wpe-runtime/usr/lib/.  /userdisk/wpe/lib/
+cp -a /userdisk/wpe-runtime/lib/.     /userdisk/wpe/lib/
+cp -a /userdisk/wpe-runtime/usr/libexec /userdisk/wpe/
+
+# 启动任何用它的程序时：
+export LD_LIBRARY_PATH=/userdisk/wpe/lib
+```
+
+两个必须知道的细节：
+
+* 设备上的 `/usr/lib/libEGL.so.1` 只有 5.7 KB、**导出 0 个 EGL 符号**，真正实现在
+  `libmali.so.1`。如果某个程序 `dlopen("libEGL.so.1")` 后拿不到符号，就在部署目录里补一个
+  `ln -sf /usr/lib/libmali.so.1 /userdisk/wpe/lib/libEGL.so.1`（同理 `libGLESv2.so.2`）。
+* `WPEWebProcess` 是 WebKit 的子进程，它需要能找到同一个 `LD_LIBRARY_PATH`；
+  另外 `WEBKIT_EXEC_PATH` 指向 `usr/libexec/wpe-webkit-1.0`。
+
+**还差一个宿主程序**：这份 tarball 只是库。要真在屏幕上看到网页，得自己写一个
+`wpebackend-fdo` 宿主（拿 EGLDisplay → `wpe_fdo_initialize_for_egl_display()` →
+建 view backend → 把 EGLImage 上屏）。这一段不在本仓库范围内。
+
+---
+
 ## 本地复现（可选，本机 2 GB 内存跑不动，只适合调试配置）
 
 ```sh
