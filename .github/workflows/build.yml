@@ -11,6 +11,11 @@ on:
         description: "并行编译数（runner 4 核，3 比较稳）"
         type: string
         default: "3"
+      abi_strict:
+        description: "ABI 门禁严格模式（越界即失败）"
+        type: choice
+        options: ["0", "1"]
+        default: "0"
   push:
     branches: [main]
     paths:
@@ -169,7 +174,18 @@ jobs:
 
       - name: ABI 门禁
         if: success()
+        env:
+          ABI_STRICT: ${{ inputs.abi_strict || '0' }}
         run: bash tools/check-abi.sh output/target
+
+      - name: 上传 ABI 报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abi-report-${{ github.run_id }}
+          path: abi-report.txt
+          retention-days: 30
+          if-no-files-found: ignore
 
       - name: 打包
         if: success()
