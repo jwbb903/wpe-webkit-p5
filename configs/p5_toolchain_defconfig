@@ -24,6 +24,9 @@ BR2_KERNEL_HEADERS_4_19=y
 # --- SDK 包名（make sdk 用它当 tar 顶层目录）---
 BR2_SDK_PREFIX="aarch64-buildroot-linux-gnu_sdk-buildroot"
 
+# --- 全局补丁目录（host-m4 在 glibc >= 2.34 上要打补丁）---
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_WPE_P5_PATH)/patches"
+
 # --- 目标系统：只要工具链，不要 init/busybox ---
 BR2_INIT_NONE=y
 BR2_ROOTFS_DEVICE_CREATION_STATIC=y
