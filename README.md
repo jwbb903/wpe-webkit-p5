@@ -1,5 +1,11 @@
 # wpe-p5
 
+> **已发布：https://github.com/jwbb903/wpe-webkit-p5/releases/tag/v2.32.3-p5**
+>
+> 附件：`wpe-p5-2.32.3-br2021.08-20261213-6ee2019.tar.gz`（171,630,189 B）+ `.sha256` + `listing.txt`。
+> 发行说明在 `RELEASE_NOTES.md`；以后再发版只需跑 `release` 工作流（传 build 的 run id + tag），
+> 产物在 GitHub 内部搬运，不经过本地。
+
 在 **GitHub Actions 上**为 p5 词典笔（Rockchip + Mali-G52，glibc 2.29）交叉编译
 **WPE WebKit 2.32.3** 及整套依赖，产出一个可部署的运行时 tarball。
 
