@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 jwbb903 -- see LICENSE (附加条款: 非作者授权禁止使用)
+
 # ---------------------------------------------------------------------------
 # ABI 门禁：保证产物能在 p5 上加载
 #

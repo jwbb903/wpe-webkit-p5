@@ -1,0 +1,61 @@
+MIT License
+
+Copyright (c) 2026 jwbb903 (https://github.com/jwbb903)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the software in this repository (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+附加条款（Additional Terms）—— 适用于本许可证的边界，并优先于上述许可
+================================================================================
+
+1. 适用范围
+
+   本 MIT 许可证**只**覆盖作者原创的部分：Buildroot 外部树（`br2-external/`
+   中作者编写的包定义与补丁说明）、`tools/` 下的脚本、`.github/workflows/`
+   下的工作流、`configs/` 下的 defconfig、以及文档。
+
+2. 第三方文件不属于作者，也不在本许可证授权范围内
+
+   本仓库中的下列文件是**第三方二进制/头文件**，版权归各自权利人，由设备
+   固件中提取以满足交叉链接需要。作者不对其享有著作权，**也无权再授权**：
+
+   | 文件 | 版权 / 许可 |
+   |---|---|
+   | `br2-external/package/p5-gpu/files/lib/libmali.so.1` | Arm Limited，专有（Mali 用户态驱动） |
+   | `br2-external/package/p5-gpu/files/lib/libgbm.so.1` | 设备厂商构建产物，专有 |
+   | `br2-external/package/p5-gpu/files/include/**` | Khronos Group（Apache-2.0 / MIT 风格），见 `NOTICE.md` |
+
+   再分发这些文件前请自行确认你拥有相应权利。作者不建议、也不授权任何人在
+   未取得 Arm / 设备厂商许可的情况下再分发它们。
+
+3. 非作者授权禁止使用
+
+   除第 1 条所列作者原创部分按 MIT 条款使用外，**未经作者书面授权，禁止**：
+
+   * 将本仓库（含其构建产物）用于商业产品、商业服务或随硬件一同销售；
+   * 在公开渠道再分发本仓库或由其产出的二进制包（包括 release 附件）；
+   * 以本仓库为基础提供托管构建、代编译等收费服务；
+   * 移除或修改本文件、`NOTICE.md` 及源码中的版权标识。
+
+   如需上述授权，请联系作者：https://github.com/jwbb903
+
+4. 无担保
+
+   本仓库为针对特定设备的实验性交叉编译工程，**未在目标硬件上完成验证**。
+   使用风险自负。

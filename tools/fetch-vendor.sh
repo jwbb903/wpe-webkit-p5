@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 jwbb903 -- see LICENSE (附加条款: 非作者授权禁止使用)
+
 # ---------------------------------------------------------------------------
 # 抓取 p5 的厂商 GPU 二进制（从真机）与 Khronos 头文件（从公网）
 #

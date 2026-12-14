@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 jwbb903 -- see LICENSE (附加条款: 非作者授权禁止使用)
+
 # p5 设备固件工具链的等价复刻：Buildroot 2019.08.3 内部工具链
 #
 # 依据（从笔上抓下来的事实）：

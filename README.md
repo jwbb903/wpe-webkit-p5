@@ -1,5 +1,9 @@
 # wpe-p5
 
+**许可：** 本仓库代码为 MIT（见 `LICENSE`），并附**附加条款**：第三方专有二进制
+（`libmali.so.1`、`libgbm.so.1`）不适用本许可，且**未经作者书面授权禁止商用/
+公开再分发**。详见 `LICENSE` 与 `NOTICE.md`。
+
 > **已发布：https://github.com/jwbb903/wpe-webkit-p5/releases/tag/v2.32.3-p5**
 >
 > 附件：`wpe-p5-2.32.3-br2021.08-20261213-6ee2019.tar.gz`（171,630,189 B）+ `.sha256` + `listing.txt`。
@@ -303,3 +307,22 @@ bash tools/pack.sh
   是按 2.4.107 编的。如果 WPE-FDO 用到设备 libdrm 里没有的符号，运行期才会炸。
 * 沙盒（bubblewrap + xdg-dbus-proxy）已关闭：设备上没有 bwrap，也没有
   可用的 systemd/dbus 环境。
+
+---
+
+## 许可 / License
+
+| 范围 | 许可 |
+|---|---|
+| 作者原创（`br2-external/` 的包定义、`tools/`、`.github/workflows/`、`configs/`、文档） | **MIT** — 见 `LICENSE` |
+| `br2-external/package/p5-gpu/files/lib/libmali.so.1` | **Arm Limited 专有**，非作者所有，不可再授权 |
+| `br2-external/package/p5-gpu/files/lib/libgbm.so.1` | 设备厂商专有 |
+| `br2-external/package/p5-gpu/files/include/**` | The Khronos Group（Apache-2.0 / MIT）、Mesa（MIT） |
+| 构建产物中的 LGPL 组件（WPE WebKit / cairo / GStreamer / FFmpeg…） | LGPL-2.1-or-later，最终用户权利不受本仓库附加条款限制 |
+
+**附加条款（摘要，全文在 `LICENSE` 末尾）**：除 MIT 覆盖的作者原创部分外，
+**未经作者书面授权禁止**将本仓库或其产物用于商业产品/商业服务、公开再分发
+（含 release 附件）、或提供收费的托管构建服务；同时禁止移除版权标识。
+授权联系：https://github.com/jwbb903
+
+第三方组件的完整清单见 `NOTICE.md`（含版本、许可、以及再分发 LGPL 二进制时应尽的源码提供义务）。

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 jwbb903 -- see LICENSE (附加条款: 非作者授权禁止使用)
+
 # ---------------------------------------------------------------------------
 # 校验 br2-external/package/p5-gpu/files/ 里的厂商二进制与头文件是否齐全可用
 #
