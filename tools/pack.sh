@@ -138,6 +138,17 @@ LIST="$DIST/listing.txt"
 } > "$LIST" 2>/dev/null || true
 wc -l "$LIST" 2>/dev/null || true
 
+# 把 build.yml 的「工具链实况」一并带上 —— release.yml 会把它拼进 release 说明，
+# 这样发布的版本永远带着自己真实的 gcc/glibc/GLIBCXX 数字，而不是写死的模板。
+if [ -f toolchain.txt ]; then
+  echo "==> 带上工具链实况"
+  {
+    echo "## 构建实况（CI 自报）"
+    echo
+    sed 's/^/    /' toolchain.txt
+  } >> "$DIST/toolchain.txt"
+fi
+
 echo "==> 自检"
 RT_ABS="$STAGE_ABS/$NAME/runtime"
 LEAK="$(find "$RT_ABS" \( -name '*2.30*' -o -name 'ld-linux-*' -o -name 'libnss_*' \) -printf '%P\n' 2>/dev/null)"

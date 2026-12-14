@@ -244,11 +244,18 @@ jobs:
         run: |
           set -euo pipefail
           H=output/host
-          "$H/bin/aarch64-buildroot-linux-gnu-gcc" --version | head -1
-          echo "glibc: $(strings "$H/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6" \
-                    | grep -m1 'GNU C Library' || true)"
-          echo "libstdc++ 最高符号: $(readelf -V --wide "$H/aarch64-buildroot-linux-gnu/sysroot/usr/lib/libstdc++.so.6" \
-                    | grep -oE 'GLIBCXX_3\.4\.[0-9]+' | sort -uV | tail -1)"
+          {
+            echo "gcc: $("$H/bin/aarch64-buildroot-linux-gnu-gcc" --version | head -1)"
+            echo "glibc: $(strings "$H/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6" \
+                      | grep -m1 'GNU C Library' || true)"
+            echo "libstdc++ 最高符号: $(readelf -V --wide "$H/aarch64-buildroot-linux-gnu/sysroot/usr/lib/libstdc++.so.6" \
+                      | grep -oE 'GLIBCXX_3\.4\.[0-9]+' | sort -uV | tail -1)"
+            echo "kernel-headers: $(sed -n 's/^BR2_DEFAULT_KERNEL_HEADERS="\(.*\)"/\1/p' output/.config || true)"
+            echo "toolchain 选项: ${{ inputs.toolchain || 'bootlin' }}"
+            echo "buildroot: $BUILDROOT_TAG / wpewebkit $WPEWEBKIT_VERSION"
+            echo "commit: ${{ github.sha }}"
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } | tee toolchain.txt
 
       - name: ABI 门禁
         if: success()

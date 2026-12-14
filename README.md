@@ -180,10 +180,28 @@ dist/wpe-p5-2.32.3-br2021.08-YYYYMMDD-<sha>.tar.gz
 
 ## 构建结果（已验证）
 
-最近一次成功构建：run **49153712648**，全程 **23 分 10 秒**
+### 用设备同款工具链（现主线）
+
+run **49269453511**（commit `775c62f`，`toolchain=device`）**全绿**，产物
+[`v2.32.3-p5-device`](https://github.com/jwbb903/wpe-webkit-p5/releases/tag/v2.32.3-p5-device)：
+`wpe-p5-2.32.3-br2021.08-20261214-775c62f.tar.gz`（171,889,624 B）。
+
+| 项 | CI 自报 |
+|---|---|
+| gcc | `aarch64-buildroot-linux-gnu-gcc (Buildroot 2019.08.3) 9.1.0` |
+| glibc | `GNU C Library (Buildroot) stable release version 2.29` |
+| libstdc++ | 最高 **GLIBCXX_3.4.26**（设备 3.4.28）|
+| ABI 门禁 | 139 个 `.so`，越界 **0**，DT_NEEDED 缺失 **0** |
+
+构建约 **2 小时**（gcc/glibc 不重复编 —— 工具链在另一个 release 里）。
+
+### 用 Bootlin 预编译工具链（退路，已验证）
+
+run **49153712648**，全程 **23 分 10 秒**
 （`BR2_CCACHE=y` + dl/ccache 缓存命中；首次冷编 109 分钟），产物
-`wpe-p5-2.32.3-br2021.08-20261213-6ee2019`（artifact 167,949,773 B，保留 30 天）。
-（上一个 run 49148475197 的 tar.gz 171,632,635 B，sha256
+`wpe-p5-2.32.3-br2021.08-20261213-6ee2019`（artifact 167,949,773 B），已发布为
+[`v2.32.3-p5`](https://github.com/jwbb903/wpe-webkit-p5/releases/tag/v2.32.3-p5)。
+（更早的 run 49148475197 的 tar.gz 171,632,635 B，sha256
 `703e43e3530057688540042c474162d1a330b5c7ef836225d79e8cebcac3ff0d`，已下载校验过。）
 
 ABI 门禁全绿（`abi-report-*` artifact 里有原始报告）：
