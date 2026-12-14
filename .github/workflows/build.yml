@@ -19,11 +19,17 @@ on:
         type: choice
         options: ["0", "1"]
         default: "0"
+      toolchain:
+        description: "工具链：device = 设备同名 gcc9.1/glibc2.29；bootlin = Bootlin 预编译退路"
+        type: choice
+        options: ["device", "bootlin"]
+        default: "bootlin"
   push:
     branches: [main]
     paths:
       - "br2-external/**"
       - "configs/wpe_p5_defconfig"
+      - "configs/wpe_p5_device_defconfig"
       - "tools/**"
       - ".github/workflows/build.yml"
 
@@ -118,6 +124,33 @@ jobs:
           test -f buildroot/Makefile
           echo "buildroot ${BUILDROOT_TAG} 就绪"
 
+      - name: 取工具链
+        id: tc
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TC_TAG: toolchain-2019.08.3-gcc9.1-glibc2.29-h4.19
+          TC_KIND: ${{ inputs.toolchain || 'bootlin' }}
+        run: |
+          set -euo pipefail
+          if [ "$TC_KIND" != "device" ]; then
+            echo "==> bootlin：工具链由 defconfig 里的 URL 下载"
+            echo "path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "==> device：从 release $TC_TAG 取 Buildroot 2019.08.3 SDK"
+          mkdir -p tc
+          if ! gh release download "$TC_TAG" --repo "$GITHUB_REPOSITORY" \
+                 --pattern '*_sdk-buildroot.tar.gz' --dir tc --clobber; then
+            echo "::error::release $TC_TAG 里没有 *_sdk-buildroot.tar.gz，先跑 toolchain 工作流"
+            exit 1
+          fi
+          tar xzf tc/*_sdk-buildroot.tar.gz -C tc
+          SDK=$(ls -d tc/*_sdk-buildroot)
+          ( cd "$SDK" && ./relocate-sdk.sh >/dev/null )
+          "$SDK/bin/aarch64-buildroot-linux-gnu-gcc" --version | head -1
+          echo "glibc: $("$SDK/bin/aarch64-buildroot-linux-gnu-gcc" -print-sysroot)"
+          echo "path=$PWD/$SDK" >> "$GITHUB_OUTPUT"
+
       - name: 校验厂商文件
         run: |
           # lib/ 与 include/ 都在仓库里（见 README），这一步只做完整性检查
@@ -126,7 +159,11 @@ jobs:
       - name: 生成 .config
         run: |
           set -euo pipefail
-          DEFCONFIG="$PWD/configs/wpe_p5_defconfig"
+          if [ "${{ inputs.toolchain || 'bootlin' }}" = "device" ]; then
+            DEFCONFIG="$PWD/configs/wpe_p5_device_defconfig"
+          else
+            DEFCONFIG="$PWD/configs/wpe_p5_defconfig"
+          fi
           if [ "${{ inputs.multimedia }}" = "false" ]; then
             echo "==> 关闭多媒体支持"
             sed -i 's/^BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA=y/# BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA is not set/' "$DEFCONFIG"
@@ -135,6 +172,11 @@ jobs:
           make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
                BR2_DL_DIR="$PWD/dl" \
                BR2_DEFCONFIG="$DEFCONFIG" defconfig
+          TC_PATH="${{ steps.tc.outputs.path }}"
+          if [ -n "$TC_PATH" ]; then
+            sed -i "s|^BR2_TOOLCHAIN_EXTERNAL_PATH=.*|BR2_TOOLCHAIN_EXTERNAL_PATH=\"$TC_PATH\"|" output/.config
+            grep -n '^BR2_TOOLCHAIN_EXTERNAL_PATH=' output/.config
+          fi
 
       - name: 断言关键配置（kconfig 会静默丢弃不满足依赖的选项）
         run: |
@@ -181,8 +223,12 @@ jobs:
       - name: 构建
         run: |
           set -o pipefail
+          TC_ARGS=()
+          if [ -n "${{ steps.tc.outputs.path }}" ]; then
+            TC_ARGS+=("BR2_TOOLCHAIN_EXTERNAL_PATH=${{ steps.tc.outputs.path }}")
+          fi
           make -C buildroot O="$PWD/output" BR2_EXTERNAL="$PWD/br2-external" \
-               BR2_DL_DIR="$PWD/dl" \
+               BR2_DL_DIR="$PWD/dl" "${TC_ARGS[@]}" \
                -j"${{ inputs.jobs || '3' }}" 2>&1 | tee build.log
 
       - name: 工具链实况
