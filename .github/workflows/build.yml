@@ -84,9 +84,9 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
             build-essential git curl wget rsync unzip bc bzip2 xz-utils zstd lz4 \
             file cpio python3 python3-pip python3-setuptools \
-            gperf bison flex texinfo help2man gawk patch subversion \
+            gperf bison flex texinfo help2man gawk patch subversion ccache \
             libncurses-dev libssl-dev perl openssh-client sshpass
-          ccache --version | head -1 || sudo apt-get install -y -qq ccache
+          ccache --version | head -1
 
       - name: 缓存 Buildroot 下载目录
         uses: actions/cache@v4
@@ -193,13 +193,18 @@ jobs:
           echo "== 工具链 =="
           check BR2_aarch64
           check BR2_TOOLCHAIN_EXTERNAL
-          check BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD
-          check BR2_TOOLCHAIN_EXTERNAL_CUSTOM
           check BR2_TOOLCHAIN_USES_GLIBC
-          check BR2_TOOLCHAIN_EXTERNAL_CXX
+          # 派生的能力位（不依赖具体是 download 还是 preinstalled）
           check BR2_INSTALL_LIBSTDCPP
           check BR2_TOOLCHAIN_GCC_AT_LEAST_7
           check BR2_TOOLCHAIN_HAS_THREADS
+          # 两个分支各自的实现细节
+          if [ "${{ inputs.toolchain || 'bootlin' }}" = "device" ]; then
+            check BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED
+          else
+            check BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD
+            check BR2_TOOLCHAIN_EXTERNAL_CUSTOM
+          fi
           echo "== GL 虚拟包 =="
           check BR2_PACKAGE_P5_GPU
           check BR2_PACKAGE_HAS_LIBEGL
@@ -214,7 +219,8 @@ jobs:
           echo
           echo "PROVIDES_LIBEGL  = $(sed -n 's/^BR2_PACKAGE_PROVIDES_LIBEGL="\(.*\)"/\1/p' "$cfg")"
           echo "PROVIDES_LIBGLES = $(sed -n 's/^BR2_PACKAGE_PROVIDES_LIBGLES="\(.*\)"/\1/p' "$cfg")"
-          echo "gcc = $(sed -n 's/^BR2_TOOLCHAIN_EXTERNAL_GCC_\(.*\)=y/\1/p' "$cfg")"
+          echo "gcc = $(sed -n 's/^BR2_TOOLCHAIN_EXTERNAL_GCC_\(.*\)=y/\1/p' "$cfg" || true)"
+          echo "ccache = $(sed -n 's/^BR2_CCACHE=y/on/p' "$cfg" || true)  （没开只是慢，不影响正确性）"
           if [ "$missing" -gt 0 ]; then
             echo "::error::$missing 个关键配置没生效，wpewebkit 会被静默跳过；请先修 defconfig"
             exit 1
