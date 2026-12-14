@@ -91,6 +91,7 @@ jobs:
             ls -l output/.br2-external.mk || true
           } | tee diag.txt
           make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" \
+               BR2_EXTERNAL="$PWD/br2-external" \
                BR2_DEFCONFIG="$PWD/configs/p5_toolchain_defconfig" defconfig 2>&1 | tee -a diag.txt
           echo "--- 关键配置 ---"
           grep -E 'BR2_(GCC_VERSION=|TOOLCHAIN_BUILDROOT_GLIBC|KERNEL_HEADERS|SDK_PREFIX|aarch64|cortex)' \
@@ -99,8 +100,10 @@ jobs:
       - name: 构建工具链并打 SDK
         run: |
           set -euo pipefail
-          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" -j"$(nproc)" 2>&1 | tee build.log
-          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" sdk 2>&1 | tee -a build.log
+          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" BR2_EXTERNAL="$PWD/br2-external" \
+               -j"$(nproc)" 2>&1 | tee build.log
+          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" BR2_EXTERNAL="$PWD/br2-external" \
+               sdk 2>&1 | tee -a build.log
           ls -l output/images/
 
       - name: 自检（版本 / ABI 事实）

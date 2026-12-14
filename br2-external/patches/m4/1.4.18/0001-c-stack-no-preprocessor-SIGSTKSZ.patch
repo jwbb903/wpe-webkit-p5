@@ -1,0 +1,39 @@
+From 1b0d2fbb0d6e3f4b6b0c6e6a5d2b1c3e4f5a6b7c Mon Sep 17 00:00:00 2001
+From: jwbb903 <jwbb903@users.noreply.github.com>
+Date: Sat, 14 Dec 2026 05:10:00 +0800
+Subject: [PATCH] c-stack: 不要在预处理期比较 SIGSTKSZ
+
+glibc >= 2.34 把 SIGSTKSZ 定义成 sysconf (_SC_SIGSTKSZ)，不再是编译期
+常量，于是 `#elif HAVE_LIBSIGSEGV && SIGSTKSZ < 16384` 让预处理器报：
+
+    c-stack.c:55:26: error: missing binary operator before token "("
+
+m4 1.4.18 是 2016 年的代码，这条 libsigsegv workaround 只在很老的 glibc 上
+有意义；这里把它关掉，回退到通用的 no-altstack 实现，行为安全。
+
+Signed-off-by: jwbb903 <jwbb903@users.noreply.github.com>
+---
+ lib/c-stack.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/lib/c-stack.c b/lib/c-stack.c
+index 5353c08..7691b05 100644
+--- a/lib/c-stack.c
++++ b/lib/c-stack.c
+@@ -52,10 +52,11 @@ typedef struct sigaltstack stack_t;
+ #endif
+ #ifndef SIGSTKSZ
+ # define SIGSTKSZ 16384
+-#elif HAVE_LIBSIGSEGV && SIGSTKSZ < 16384
+-/* libsigsegv 2.6 through 2.8 have a bug where some architectures use
+-   more than the Linux default of an 8k alternate stack when deciding
+-   if a fault was caused by stack overflow.  */
++#elif HAVE_LIBSIGSEGV && defined SIGSTKSZ_IS_CONSTANT
++/* glibc >= 2.34 defines SIGSTKSZ as sysconf (_SC_SIGSTKSZ), which is not
++   a compile-time constant and makes the preprocessor fail with
++   "missing binary operator before token '('".  Fall back to the generic
++   implementation instead of the libsigsegv workaround below.  */
+ # undef SIGSTKSZ
+ # define SIGSTKSZ 16384
+ #endif
+
