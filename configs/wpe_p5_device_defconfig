@@ -30,6 +30,12 @@ BR2_cortex_a53=y
 # 构建时 workflow 会把它解到 $PWD/tc 并运行 relocate-sdk.sh，
 # 再用 -D 覆盖 BR2_TOOLCHAIN_EXTERNAL_PATH（这里是占位）。
 BR2_TOOLCHAIN_EXTERNAL=y
+# 必须显式选 custom：不选的话 kconfig 会把「Toolchain」choice 的默认值
+# （aarch64 上是 toolchain-external-arm-aarch64）写进 .config，
+# Buildroot 于是去下载 Arm 官方工具链，还会去找 aarch64-none-linux-gnu-gcc → 构建失败。
+# 而且 BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC / _CXX / _HAS_SSP 这些都定义在
+# `if BR2_TOOLCHAIN_EXTERNAL_CUSTOM` 里面，不选它会被静默丢弃。
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
 BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
 BR2_TOOLCHAIN_EXTERNAL_PATH="/opt/p5-toolchain"
 BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="aarch64-buildroot-linux-gnu"

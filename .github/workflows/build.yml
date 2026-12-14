@@ -200,7 +200,9 @@ jobs:
           check BR2_TOOLCHAIN_HAS_THREADS
           # 两个分支各自的实现细节
           if [ "${{ inputs.toolchain || 'bootlin' }}" = "device" ]; then
+            check BR2_TOOLCHAIN_EXTERNAL_CUSTOM
             check BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED
+            check BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC
           else
             check BR2_TOOLCHAIN_EXTERNAL_DOWNLOAD
             check BR2_TOOLCHAIN_EXTERNAL_CUSTOM
