@@ -1,0 +1,150 @@
+name: toolchain
+
+# 复刻 p5 设备固件用的工具链（Buildroot 2019.08.3 / gcc 9.1.0 / glibc 2.29 / 内核头 4.19），
+# 产出 relocatable SDK tarball，供 build.yml 当 external toolchain 用。
+#
+# 依据（从笔上抓下来的事实）：libstdc++.so.6.0.28 + GLIBCXX_3.4.28 → GCC 9.1；
+# GLIBC 最高 2.29；Rockchip RK3566 BSP → 内核 4.19 头文件。
+on:
+  workflow_dispatch:
+    inputs:
+      br_version:
+        description: 'Buildroot 版本'
+        required: true
+        default: '2019.08.3'
+      host_gcc:
+        description: 'HOSTCC（老 gcc 源码在新系统上要用老一点的宿主 gcc）'
+        required: true
+        default: 'gcc-10'
+      publish:
+        description: '把 SDK 挂到 GitHub Release'
+        type: boolean
+        default: true
+      tag:
+        description: 'publish 用的 tag'
+        required: false
+        default: 'toolchain-2019.08.3-gcc9.1-glibc2.29-h4.19'
+
+permissions:
+  contents: write
+
+env:
+  BR_VERSION: ${{ inputs.br_version }}
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 决定 HOSTCC / HOSTCXX
+        env:
+          HG: ${{ inputs.host_gcc }}
+        run: |
+          set -euo pipefail
+          if [ "$HG" = "gcc" ]; then
+            echo "HOSTCC=gcc" >> "$GITHUB_ENV"; echo "HOSTCXX=g++" >> "$GITHUB_ENV"
+          else
+            echo "HOSTCC=$HG" >> "$GITHUB_ENV"
+            echo "HOSTCXX=g++-${HG#gcc-}" >> "$GITHUB_ENV"
+          fi
+          echo "HOSTCC=$HG  HOSTCXX=g++-${HG#gcc-}"
+
+      - name: 安装构建依赖
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential bison flex gettext texinfo wget curl cpio unzip rsync \
+            bc file libssl-dev python3 libncurses-dev ca-certificates
+          if [ "$HOSTCC" != "gcc" ]; then
+            sudo apt-get install -y -qq "$HOSTCC" "$HOSTCXX"
+          fi
+          "$HOSTCC" --version | head -1
+          "$HOSTCXX" --version | head -1
+
+      - name: 缓存 Buildroot 下载目录
+        uses: actions/cache@v4
+        with:
+          path: dl
+          key: brdl-${{ inputs.br_version }}-${{ inputs.host_gcc }}
+
+      - name: 取 Buildroot
+        run: |
+          set -euo pipefail
+          curl -fsSL -o br.tar.gz "https://buildroot.org/downloads/buildroot-${BR_VERSION}.tar.gz"
+          mkdir -p br && tar xzf br.tar.gz -C br --strip-components=1
+          ls br | head -5
+
+      - name: 配置（内部工具链）
+        run: |
+          set -euo pipefail
+          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" \
+               BR2_DEFCONFIG="$PWD/configs/p5_toolchain_defconfig" defconfig
+          echo "--- 关键配置 ---"
+          grep -E 'BR2_(GCC_VERSION=|TOOLCHAIN_BUILDROOT_GLIBC|KERNEL_HEADERS_4_19|SDK_PREFIX|aarch64|cortex)' \
+            output/.config | sed 's/^/  /'
+
+      - name: 构建工具链并打 SDK
+        run: |
+          set -euo pipefail
+          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" -j"$(nproc)" 2>&1 | tee build.log
+          make -C br O="$PWD/output" BR2_DL_DIR="$PWD/dl" sdk 2>&1 | tee -a build.log
+          ls -l output/images/
+
+      - name: 自检（版本 / ABI 事实）
+        run: |
+          set -euo pipefail
+          SDK=$(ls output/images/*_sdk-buildroot.tar.gz)
+          echo "SDK=$SDK  $(du -h "$SDK" | cut -f1)"
+          rm -rf tc && mkdir -p tc && tar xzf "$SDK" -C tc
+          TC=$(echo tc/*_sdk-buildroot)
+          echo "工具链目录：$TC"
+          "$TC/bin/aarch64-buildroot-linux-gnu-gcc" --version | head -1
+          echo "--- sysroot ---"
+          "$TC/bin/aarch64-buildroot-linux-gnu-gcc" -print-sysroot
+          ls "$TC"/aarch64-buildroot-linux-gnu/sysroot/lib/libc-*.so 2>/dev/null || true
+          ls "$TC"/aarch64-buildroot-linux-gnu/sysroot/usr/lib/libstdc++.so.6.* 2>/dev/null || true
+          echo "--- 探针程序要求的最低符号版本 ---"
+          printf 'int main(){return 0;}\n' > /tmp/t.c
+          "$TC/bin/aarch64-buildroot-linux-gnu-gcc" -o /tmp/t /tmp/t.c
+          printf '  GLIBC   max = '; readelf -V /tmp/t | grep -oE 'GLIBC_[0-9.]+' | sort -u -V | tail -1
+          L=$(find "$TC" -name 'libstdc++.so.6.*' -type f | head -1)
+          printf '  GLIBCXX max = '; readelf -V "$L" 2>/dev/null | grep -oE 'GLIBCXX_[0-9.]+' | sort -u -V | tail -1
+
+      - name: 上传 SDK
+        uses: actions/upload-artifact@v4
+        with:
+          name: p5-toolchain-sdk
+          path: output/images/*_sdk-buildroot.tar.gz
+          retention-days: 90
+          compression-level: 0
+
+      - name: 发布到 Release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          SDK=$(ls output/images/*_sdk-buildroot.tar.gz)
+          sha256sum "$SDK" > "$SDK.sha256"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "p5 工具链 ${BR_VERSION}" \
+              --notes "Buildroot ${BR_VERSION} 内部工具链：gcc 9.1.0 + glibc 2.29 + 内核头 4.19。供 build 工作流当 external toolchain 用。"
+          fi
+          gh release upload "$TAG" "$SDK" "$SDK.sha256" --clobber
+          gh release view "$TAG" --json url,assets \
+            --jq '"\(.url)", (.assets[]|"  \(.name) \(.size) B")'
+
+      - name: 失败时上传日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolchain-log
+          path: |
+            build.log
+            output/build/*/.config.log 2>/dev/null
+          retention-days: 14
+          if-no-files-found: ignore

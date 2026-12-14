@@ -20,7 +20,7 @@ on:
     branches: [main]
     paths:
       - "br2-external/**"
-      - "configs/**"
+      - "configs/wpe_p5_defconfig"
       - "tools/**"
       - ".github/workflows/build.yml"
 

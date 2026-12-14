@@ -1,0 +1,29 @@
+# p5 设备固件工具链的等价复刻：Buildroot 2019.08.3 内部工具链
+#
+# 依据（从笔上抓下来的事实）：
+#   /usr/lib/libstdc++.so.6.0.28  → GCC 9.x
+#   GLIBCXX 最高符号 3.4.28       → GCC 9.1
+#   GLIBC 最高符号 2.29           → glibc 2.29
+#   Rockchip RK3566 BSP           → 内核 4.19 头文件
+#
+# 产出：output/images/aarch64-buildroot-linux-gnu_sdk-buildroot.tar.gz
+#       （make sdk，可被 buildroot 的 external-custom 直接吃）
+
+BR2_aarch64=y
+BR2_cortex_a53=y
+
+# --- 工具链：内部构建，版本与设备一致 ---
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_9_X=y
+BR2_KERNEL_HEADERS_4_19=y
+
+# --- SDK 包名（make sdk 用它当 tar 顶层目录）---
+BR2_SDK_PREFIX="aarch64-buildroot-linux-gnu_sdk-buildroot"
+
+# --- 目标系统：只要工具链，不要 init/busybox ---
+BR2_INIT_NONE=y
+BR2_ROOTFS_DEVICE_CREATION_STATIC=y
+BR2_TARGET_GENERIC_HOSTNAME="p5"
+BR2_TARGET_GENERIC_ISSUE="p5 toolchain"
+BR2_TARGET_GENERIC_GETTY_PORT=""
