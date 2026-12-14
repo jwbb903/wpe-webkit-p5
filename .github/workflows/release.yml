@@ -1,0 +1,71 @@
+name: release
+
+# 从已有的 build run 里取产物，直接建 GitHub Release。
+# 产物在 GitHub 内部搬运，不经过本地机器。
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'build 工作流的 run id（产物来源）'
+        required: true
+        default: '49153712648'
+      tag:
+        description: '发布 tag'
+        required: true
+        default: 'v2.32.3-p5'
+      target:
+        description: 'tag 指向的 commit（留空 = 当前 main HEAD）'
+        required: false
+        default: ''
+      draft:
+        description: '存为草稿（不公开）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取构建产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wpe-p5-*
+          merge-multiple: true
+          path: rel
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: 校验产物
+        run: |
+          set -euo pipefail
+          ls -l rel/dist
+          cd rel && sha256sum -c dist/*.sha256
+          echo "--- 清单摘要 ---"
+          grep -E '^## ' dist/listing.txt
+
+      - name: 建 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+          DRAFT: ${{ inputs.draft }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          cp RELEASE_NOTES.md /tmp/notes.md
+          printf '\n---\n\n构建来源：run `%s`\n' "$RUN_ID" >> /tmp/notes.md
+          args=(--title "WPE WebKit 2.32.3 for p5 (Buildroot 2021.08)"
+                --notes-file /tmp/notes.md)
+          if [ -n "$TARGET" ]; then args+=(--target "$TARGET"); fi
+          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+          gh release create "$TAG" "${args[@]}" \
+            rel/dist/*.tar.gz rel/dist/*.sha256 rel/dist/listing.txt
+          echo "--- 已发布 ---"
+          gh release view "$TAG" --json url,tagName,assets \
+            --jq '"\(.url) \(.tagName)", (.assets[]|"  \(.name) \(.size)")'
