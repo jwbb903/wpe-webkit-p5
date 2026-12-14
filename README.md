@@ -35,25 +35,54 @@ CI 不需要任何 secret，也不需要连设备。
 | wayland | `libwayland-client.so.0.3.0` / `libwayland-server.so.0.1.0` | 同上 |
 | CPU | Cortex-A55 | 用 `cortex_a53` 调优（A55 是 A53 的超集，指令兼容） |
 
-所以工具链选 **Bootlin `aarch64--glibc--stable-2020.02-2`**
+工具链有两个选项（`build.yml` 的 `toolchain` 输入）：
+
+### `device` —— 照设备的版本自己编（推荐）
+
+`.github/workflows/toolchain.yml` 用 **Buildroot 2019.08.3** 在 CI 里现编一套，
+把 relocatable SDK 挂到 release `toolchain-2019.08.3-gcc9.1-glibc2.29-h4.19`：
+
+| 项 | 实测（run 49259162175 的自检输出） |
+|---|---|
+| SDK 体积 | 81,637,303 B（78 MB） |
+| gcc | **9.1.0**（`BR2_GCC_VERSION="9.1.0"`） |
+| glibc | **2.29**（sysroot/lib/libc-2.29.so） |
+| libstdc++ | `6.0.26` → 最高 **GLIBCXX_3.4.26** |
+| 内核头 | **4.19**（Rockchip RK3566 BSP） |
+| 探针程序要求的最高符号 | `GLIBC_2.17`（空 main；用到新接口时最多到 2.29） |
+
+设备上是 gcc 9.3 的 `libstdc++.so.6.0.28`（`GLIBCXX_3.4.28`），比我们高两个小版本，
+所以产物比设备还保守、一定能跑。glibc 与设备**完全相同**（2.29），核心 ABI 风险归零。
+
+代价：CI 要编 gcc/glibc，一次约 40 分钟（跑完这个工作流才能用 `toolchain=device`）。
+
+### `bootlin` —— 预编译退路
+
+选 Bootlin `aarch64--glibc--stable-2020.02-2`
 （gcc 8.4.0 / binutils 2.32 / glibc 2.30 / kernel headers 4.4）：
 
 * glibc 2.30 只比设备高一个版本，新增符号（`gettid`、`getdents64`、
   `pthread_cond_clockwait`…）libstdc++（gcc 8.4）**不会引用**，产物需求仍 ≤ 2.29；
 * gcc 8.4 满足 WebKit 2.32 的「GCC ≥ 8」要求；
-* 是预编译的，CI 不用花 25 分钟编 gcc/glibc。
+* 预编译，CI 省 25 分钟 —— 但 glibc/内核头与设备都不一致，是退路不是主线。
 
 这条推理不是靠信念——`tools/check-abi.sh` 在构建后逐个 `.so` 扫 `GLIBC_2.x`
-符号版本，超 2.29 直接 fail。
+符号版本，超 2.29 直接 fail（实测 139 个库全绿）。
 
 ---
 
 ## 目录
 
 ```
-.github/workflows/build.yml      唯一的工作流（手动触发 / push 到 main 触发）
-configs/wpe_p5_defconfig         唯一的配置事实源
+.github/workflows/build.yml      主工作流：编 WPE（手动触发 / push 到 main 触发）
+.github/workflows/toolchain.yml  编设备同款工具链（gcc 9.1 + glibc 2.29 + 头 4.19）
+configs/wpe_p5_defconfig         WPE 配置（bootlin 工具链）
+configs/wpe_p5_device_defconfig  WPE 配置（device 工具链，与设备同名 ABI）
+configs/p5_toolchain_defconfig   工具链配置（Buildroot 2019.08.3）
 br2-external/                    BR2_EXTERNAL 树
+  Config.in / external.mk        p5-gpu 包入口
+  patches/libglib2/              glib 补丁（close_range 参数，跑在 2021.08 树上）
+  patches-2019/                  Buildroot 2019.08 专用的补丁（m4 1.4.18）
   package/p5-gpu/                厂商 GPU 二进制 + Khronos 头 + pkgconfig
     files/pkgconfig/*.pc         手写
     files/lib/libmali.so.1       从设备拉下来的 Mali-G52 用户态（18 MB）
@@ -64,6 +93,8 @@ tools/
   check-vendor.sh                校验 lib/ 里是不是真的 AArch64 ELF / 有没有导出符号
   check-abi.sh                   ABI 门禁：GLIBC 符号上限 + DT_NEEDED 闭包
   pack.sh                        打包 runtime/ + sysroot/ + manifest.json
+LICENSE                          MIT + 附加条款（第三方专有库不在授权范围）
+NOTICE.md                        第三方组件与许可清单
 ```
 
 `br2-external/package/p5-gpu/Config.in` 里有两行 `default "p5-gpu" if BR2_PACKAGE_P5_GPU`

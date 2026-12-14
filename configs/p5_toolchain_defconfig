@@ -25,7 +25,9 @@ BR2_KERNEL_HEADERS_4_19=y
 BR2_SDK_PREFIX="aarch64-buildroot-linux-gnu_sdk-buildroot"
 
 # --- 全局补丁目录（host-m4 在 glibc >= 2.34 上要打补丁）---
-BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_WPE_P5_PATH)/patches"
+# 注意：只能指 patches-2019。Buildroot 2021.08（WPE 构建）用的 m4 版本不同，
+# 同一份补丁在那里会 hunk 失败；主 patches/ 目录只放 WPE 构建用的补丁。
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_WPE_P5_PATH)/patches-2019"
 
 # --- 目标系统：只要工具链，不要 init/busybox ---
 BR2_INIT_NONE=y
