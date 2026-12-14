@@ -9,23 +9,28 @@
 
 | 目录 | 内容 | 用途 |
 |---|---|---|
-| `runtime/` | 189 个条目 / 137 MB：`libWPEWebKit-1.0.so.3.15.2`、`libWPEBackend-fdo-1.0.so.1.8.3`、`libwpe-1.0.so.1.5.2`、WebKit 的整套依赖（cairo/harfbuzz/icu/gstreamer/…）、`libstdc++.so.6.0.25`、`libgcc_s.so.1`、`usr/libexec/wpe-webkit-1.0/{WPEWebProcess,WPENetworkProcess}`、dejavu 字体 | 拷到设备上跑 |
-| `sysroot/` | 200 个条目：头文件 + `.pc` + 库 | 给后续原生模块编译链接用 |
+| `runtime/` | `libWPEWebKit-1.0.so.3.15.2`、`libWPEBackend-fdo-1.0.so.1.8.3`、`libwpe-1.0.so.1.5.2`、WebKit 的整套依赖（cairo/harfbuzz/icu/gstreamer/…）、`libstdc++.so.6`、`libgcc_s.so.1`、`usr/libexec/wpe-webkit-1.0/{WPEWebProcess,WPENetworkProcess}`、dejavu 字体（具体条目数与体积见 `listing.txt`）| 拷到设备上跑 |
+| `sysroot/` | 头文件 + `.pc` + 库 | 给后续原生模块编译链接用 |
 
 外加 `manifest.json`（每个文件的 sha256）、`listing.txt`（清单）。
 
-## 已验证的兼容性（artifact 下载后逐项检查）
+## 已验证的兼容性
+
+具体数字不写死在这里 —— 每次发布都会把 **CI 自报的构建实况**（gcc / glibc /
+libstdc++ 最高符号 / 内核头 / commit / run）拼在本文末尾的「构建实况」段。
+只有下列不变量是固定的：
 
 | 项 | 值 |
 |---|---|
-| `libWPEWebKit-1.0.so.3.15.2` | 53,806,064 B，ELF 64-bit LSB aarch64 |
-| 最高 `GLIBC_*` 符号 | **2.29**（设备正好 2.29） |
-| 最高 `GLIBCXX_*` 符号 | **3.4.22**（设备 3.4.28） |
-| `DT_NEEDED` | 44 个，闭包缺失 **0** |
-| ABI 门禁 | 139 个 `.so`，越界 **0** |
-| `runtime/` 里的 glibc 2.30 文件 | **0**（`libc-2.30.so`/`ld-2.30.so`/`libnss_*` 全部排除，不会覆盖设备的 2.29） |
+| `libWPEWebKit-1.0.so.3.15.2` | ELF 64-bit LSB aarch64，约 53 MB |
+| 最高 `GLIBC_*` 符号 | ≤ **2.29**（设备是 glibc 2.29） |
+| 最高 `GLIBCXX_*` 符号 | ≤ **3.4.28**（设备是 3.4.28） |
+| `DT_NEEDED` 闭包 | 缺失 **0**（门禁 3） |
+| ABI 门禁 | 139 个 `.so`，越界 **0**（门禁 1） |
+| `runtime/` 里的 glibc 自身 | glibc 本体、`ld-2.3x.so`、`libnss_*` 全部排除，不会覆盖设备的 2.29 |
 
-工具链：Bootlin `aarch64--glibc--stable-2020.02-2`（gcc 8.4.0）。
+工具链有两个选项（见 README「工具链」一节）：`device`（自编 gcc 9.1 / glibc 2.29）
+与 `bootlin`（预编译 gcc 8.4 / glibc 2.30）。
 Buildroot 2021.08，`wpewebkit 2.32.3` + `wpebackend-fdo 1.10.0` + `libwpe 1.10.1`，`BR2_CCACHE=y`。
 
 ## 怎么装（未在真机验证）
